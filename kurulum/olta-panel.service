@@ -1,0 +1,15 @@
+# Canlı panel. 8000 portunu dışarıya açar; yalnızca okuma yapar.
+[Unit]
+Description=Olta panel
+After=network-online.target
+
+[Service]
+User=olta
+WorkingDirectory=/home/olta/olta
+Environment=OLTA_PANEL_ADRES=0.0.0.0
+ExecStart=/home/olta/.local/bin/uv run panel.py
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target

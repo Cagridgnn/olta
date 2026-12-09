@@ -1,0 +1,6 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    { "name": "olta-panel", "runtimeExecutable": "python3", "runtimeArgs": ["panel.py"], "port": 8000 }
+  ]
+}

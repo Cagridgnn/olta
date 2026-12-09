@@ -1,0 +1,15 @@
+# Dinleyici + ziyaretçi. Çökerse ya da sunucu yeniden başlarsa kendiliğinden açılır.
+[Unit]
+Description=Olta dinleyici (CT kaydi -> puanlama -> ziyaret)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=olta
+WorkingDirectory=/home/olta/olta
+ExecStart=/home/olta/.local/bin/uv run olta.py
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target

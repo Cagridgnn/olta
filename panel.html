@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Olta</title>
+<style>
+  :root {
+    --zemin: #0e1116; --kart: #161b22; --cizgi: #262d37; --yazi: #e6e9ee; --soluk: #8b95a3;
+    --vurgu: #4cc2ff; --kirmizi: #ff5d5d; --sari: #f2b84b; --yesil: #4fd08a; --gri: #6b7480;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--zemin); color: var(--yazi);
+         font: 14px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+  header { display: flex; align-items: baseline; gap: 12px; padding: 20px 24px 8px; }
+  h1 { margin: 0; font-size: 22px; letter-spacing: -0.02em; }
+  header span { color: var(--soluk); }
+  #canli { margin-left: auto; color: var(--soluk); font-size: 12px; }
+  #canli::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 6px;
+                   border-radius: 50%; background: var(--yesil); }
+  #canli.kopuk::before { background: var(--kirmizi); }
+  #sayilar { display: flex; flex-wrap: wrap; gap: 10px; padding: 12px 24px; }
+  .sayi { background: var(--kart); border: 1px solid var(--cizgi); border-radius: 10px;
+          padding: 10px 14px; min-width: 110px; }
+  .sayi b { display: block; font-size: 22px; font-variant-numeric: tabular-nums; }
+  .sayi small { color: var(--soluk); }
+  #filtre { display: flex; flex-wrap: wrap; gap: 8px; padding: 4px 24px 14px; }
+  select, input { background: var(--kart); color: var(--yazi); border: 1px solid var(--cizgi);
+                  border-radius: 8px; padding: 7px 10px; font: inherit; }
+  input#ara { flex: 1; min-width: 160px; }
+  main { display: grid; grid-template-columns: minmax(0, 1fr) 420px; gap: 16px; padding: 0 24px 24px; }
+  @media (max-width: 1000px) { main { grid-template-columns: 1fr; } }
+  .tablo { background: var(--kart); border: 1px solid var(--cizgi); border-radius: 10px; overflow: auto; }
+  table { width: 100%; border-collapse: collapse; }
+  th { text-align: left; color: var(--soluk); font-weight: 500; font-size: 12px;
+       padding: 10px 12px; border-bottom: 1px solid var(--cizgi); white-space: nowrap; }
+  td { padding: 9px 12px; border-bottom: 1px solid var(--cizgi); vertical-align: top; }
+  tbody tr { cursor: pointer; }
+  tbody tr:hover, tbody tr.secili { background: #1d2430; }
+  td.alan { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13px; word-break: break-all; }
+  td.saat, td.puan { color: var(--soluk); white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .rozet { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 12px;
+           border: 1px solid currentColor; color: var(--gri); white-space: nowrap; }
+  .rozet.oltalama { color: var(--kirmizi); }
+  .rozet.marka_taklidi, .rozet.giris_formu { color: var(--sari); }
+  .rozet.gercek_site, .rozet.zararsiz { color: var(--yesil); }
+  .rozet.bekliyor { color: var(--vurgu); }
+  aside { background: var(--kart); border: 1px solid var(--cizgi); border-radius: 10px; padding: 16px;
+          align-self: start; position: sticky; top: 16px; }
+  aside h2 { margin: 0 0 4px; font-size: 15px; word-break: break-all; }
+  aside dl { display: grid; grid-template-columns: 90px 1fr; gap: 4px 10px; margin: 12px 0; }
+  aside dt { color: var(--soluk); }
+  aside dd { margin: 0; word-break: break-word; }
+  aside img { width: 100%; border-radius: 6px; border: 1px solid var(--cizgi); background: #fff; }
+  .ipucu { color: var(--soluk); padding: 24px; text-align: center; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Olta</h1><span>Türk markalarını taklit eden yeni alan adları</span>
+  <div id="canli">canlı</div>
+</header>
+<div id="sayilar"></div>
+<div id="filtre">
+  <select id="sinif"><option value="">Tüm sınıflar</option></select>
+  <select id="marka"><option value="">Tüm markalar</option></select>
+  <select id="min_puan">
+    <option value="">Tüm puanlar</option><option value="60">60 ve üstü</option>
+    <option value="80">80 ve üstü</option><option value="90">90 ve üstü</option>
+  </select>
+  <input id="ara" placeholder="Alan adında ara">
+</div>
+<main>
+  <div class="tablo">
+    <table>
+      <thead><tr><th>Görülme</th><th>Puan</th><th>Marka</th><th>Alan adı</th><th>Sınıf</th></tr></thead>
+      <tbody id="satirlar"></tbody>
+    </table>
+    <div class="ipucu" id="bos" hidden>Bu filtreye uyan kayıt yok.</div>
+  </div>
+  <aside id="detay"><div class="ipucu">Ayrıntı için bir satıra bas.</div></aside>
+</main>
+
+<script>
+const SINIFLAR = ["oltalama", "marka_taklidi", "giris_formu", "park", "gercek_site",
+                  "zararsiz", "bos", "acilmadi", "engellendi"];
+const $ = (id) => document.getElementById(id);
+let secili = null;   // seçili satırın alan adı
+let sonVeri = [];
+let sonYanit = "";   // değişmeyen veriyi yeniden çizmemek için
+
+// Alan adı, başlık gibi değerler saldırganın elinde. Sayfaya HTML olarak değil,
+// her zaman düz yazı (textContent) olarak koyuyoruz; yoksa panelin kendisi saldırıya uğrar.
+function eleman(etiket, yazi, sinif) {
+  const e = document.createElement(etiket);
+  if (yazi != null) e.textContent = yazi;
+  if (sinif) e.className = sinif;
+  return e;
+}
+
+for (const s of SINIFLAR) $("sinif").append(new Option(s, s));
+
+async function yenile() {
+  const filtre = new URLSearchParams();
+  for (const ad of ["sinif", "marka", "min_puan", "ara"]) if ($(ad).value) filtre.set(ad, $(ad).value);
+  try {
+    const yanit = await (await fetch("/api/supheliler?" + filtre)).text();
+    $("canli").className = ""; $("canli").textContent = "canlı";
+    if (yanit === sonYanit) return;  // yeni bir şey yoksa tabloya dokunma
+    sonYanit = yanit;
+    ciz(JSON.parse(yanit));
+  } catch {
+    $("canli").className = "kopuk"; $("canli").textContent = "bağlantı yok";
+  }
+}
+
+function ciz(veri) {
+  sonVeri = veri.satirlar;
+
+  const toplam = Object.values(veri.sayilar).reduce((a, b) => a + b, 0);
+  const kutular = [["toplam", toplam], ...["oltalama", "marka_taklidi", "park", "acilmadi", "bekliyor"]
+    .map((s) => [s, veri.sayilar[s] || 0])];
+  $("sayilar").replaceChildren(...kutular.map(([ad, adet]) => {
+    const k = eleman("div", null, "sayi");
+    k.append(eleman("b", adet), eleman("small", ad));
+    return k;
+  }));
+
+  // Marka listesini, seçimi bozmadan güncelle
+  const seciliMarka = $("marka").value;
+  $("marka").replaceChildren(new Option("Tüm markalar", ""), ...veri.markalar.map((m) => new Option(m, m)));
+  $("marka").value = seciliMarka;
+
+  $("satirlar").replaceChildren(...veri.satirlar.map((s) => {
+    const tr = eleman("tr", null, s.alan === secili ? "secili" : "");
+    const sinif = s.sinif || "bekliyor";
+    const rozet = eleman("td");
+    rozet.append(eleman("span", sinif, "rozet " + sinif));
+    tr.append(eleman("td", s.gorulme.replace("T", " "), "saat"), eleman("td", s.puan, "puan"),
+              eleman("td", s.marka), eleman("td", s.alan, "alan"), rozet);
+    tr.onclick = () => { secili = s.alan; ciz({ ...veri }); };
+    return tr;
+  }));
+  $("bos").hidden = veri.satirlar.length > 0;
+  detayCiz();
+}
+
+function detayCiz() {
+  const s = sonVeri.find((x) => x.alan === secili);
+  if (!s) return;
+  const dl = eleman("dl");
+  const bilgi = [["Marka", s.marka], ["Puan", `${s.puan} (${s.neden})`], ["Sınıf", s.sinif || "ziyaret bekliyor"],
+                 ["Gerekçe", s.gerekce], ["HTTP", s.http_durumu], ["Son adres", s.son_url],
+                 ["Başlık", s.baslik], ["Görülme", s.gorulme.replace("T", " ")]];
+  for (const [ad, deger] of bilgi) if (deger != null && deger !== "") dl.append(eleman("dt", ad), eleman("dd", deger));
+  const parcalar = [eleman("h2", s.alan), dl];
+  if (s.ekran_goruntusu) {
+    const img = eleman("img");
+    img.src = "/" + s.ekran_goruntusu;
+    img.alt = s.alan + " ekran görüntüsü";
+    parcalar.push(img);
+  }
+  $("detay").replaceChildren(...parcalar);
+}
+
+for (const ad of ["sinif", "marka", "min_puan", "ara"]) $(ad).addEventListener("input", yenile);
+yenile();
+setInterval(yenile, 3000);  // "canlı": 3 saniyede bir yeni veriyi çek
+</script>
+</body>
+</html>
