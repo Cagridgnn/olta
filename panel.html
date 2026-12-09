@@ -4,86 +4,145 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Olta</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Rubik:wght@600&display=swap" rel="stylesheet">
 <style>
+  /* Tokenlar: design-md-library / remix/warp-x-sentry (Warp yüzeyleri + Sentry lila vurgu) */
   :root {
-    --zemin: #0e1116; --kart: #161b22; --cizgi: #262d37; --yazi: #e6e9ee; --soluk: #8b95a3;
-    --vurgu: #4cc2ff; --kirmizi: #ff5d5d; --sari: #f2b84b; --yesil: #4fd08a; --gri: #6b7480;
+    --bg: #0b0d14; --bg-alt: #11141d; --surface: #161a25; --surface-2: #1e2331;
+    --text: #f1f1f4; --text-muted: #9aa1b3; --text-dim: #5f6580;
+    --border: #232838; --border-strong: #2e3447;
+    --accent: #7553f6; --accent-hover: #8967ff; --accent-soft: #584774;
+    --warning: #ff7a59; --danger: #f6827d; --success: #5ee78a;
+    --ui: "Geist", "Helvetica Neue", Helvetica, sans-serif;  /* Roobert yerine en yakın açık font */
+    --mono: "JetBrains Mono", "SF Mono", Menlo, monospace;
+    --display: "Rubik", var(--ui);
   }
   * { box-sizing: border-box; }
-  body { margin: 0; background: var(--zemin); color: var(--yazi);
-         font: 14px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
-  header { display: flex; align-items: baseline; gap: 12px; padding: 20px 24px 8px; }
-  h1 { margin: 0; font-size: 22px; letter-spacing: -0.02em; }
-  header span { color: var(--soluk); }
-  #canli { margin-left: auto; color: var(--soluk); font-size: 12px; }
-  #canli::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 6px;
-                   border-radius: 50%; background: var(--yesil); }
-  #canli.kopuk::before { background: var(--kirmizi); }
-  #sayilar { display: flex; flex-wrap: wrap; gap: 10px; padding: 12px 24px; }
-  .sayi { background: var(--kart); border: 1px solid var(--cizgi); border-radius: 10px;
-          padding: 10px 14px; min-width: 110px; }
-  .sayi b { display: block; font-size: 22px; font-variant-numeric: tabular-nums; }
-  .sayi small { color: var(--soluk); }
-  #filtre { display: flex; flex-wrap: wrap; gap: 8px; padding: 4px 24px 14px; }
-  select, input { background: var(--kart); color: var(--yazi); border: 1px solid var(--cizgi);
-                  border-radius: 8px; padding: 7px 10px; font: inherit; }
-  input#ara { flex: 1; min-width: 160px; }
-  main { display: grid; grid-template-columns: minmax(0, 1fr) 420px; gap: 16px; padding: 0 24px 24px; }
-  @media (max-width: 1000px) { main { grid-template-columns: 1fr; } }
-  .tablo { background: var(--kart); border: 1px solid var(--cizgi); border-radius: 10px; overflow: auto; }
+  html { background: var(--bg); }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 13px/1.5 var(--ui); }
+  .num, .mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+
+  /* Üst şerit */
+  header { display: flex; align-items: flex-end; gap: 16px; padding: 24px 24px 16px;
+           border-bottom: 1px solid var(--border); }
+  h1 { margin: 0; font: 600 26px/1 var(--display); letter-spacing: -0.01em; }
+  header p { margin: 0; color: var(--text-muted); }
+  #durum { margin-left: auto; color: var(--text-dim); font-size: 12px; white-space: nowrap; }
+  #durum.kopuk { color: var(--danger); }
+
+  /* Sayılar: kart değil, tek şerit */
+  #sayilar { display: flex; border-bottom: 1px solid var(--border); overflow-x: auto; }
+  .sayi { padding: 14px 24px; border-right: 1px solid var(--border); min-width: 120px; }
+  .sayi b { display: block; font: 500 26px/1.1 var(--mono); font-variant-numeric: tabular-nums; }
+  .sayi small { color: var(--text-muted); font-size: 12px; }
+  .sayi.tehlike b { color: var(--danger); }
+  .sayi.uyari b { color: var(--warning); }
+
+  /* Filtre */
+  #filtre { display: flex; flex-wrap: wrap; gap: 8px; padding: 16px 24px; }
+  select, input { background: var(--bg-alt); color: var(--text); border: 1px solid var(--border-strong);
+                  border-radius: 8px; padding: 7px 10px; font: 13px var(--ui); min-height: 34px; }
+  input#ara { flex: 1; min-width: 180px; font-family: var(--mono); }
+  input::placeholder { color: var(--text-dim); }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+  main { display: grid; grid-template-columns: minmax(0, 1fr) 440px; gap: 16px; padding: 0 24px 32px; }
+
+  /* Tablo */
+  .tablo { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
   table { width: 100%; border-collapse: collapse; }
-  th { text-align: left; color: var(--soluk); font-weight: 500; font-size: 12px;
-       padding: 10px 12px; border-bottom: 1px solid var(--cizgi); white-space: nowrap; }
-  td { padding: 9px 12px; border-bottom: 1px solid var(--cizgi); vertical-align: top; }
+  th { position: sticky; top: 0; background: var(--surface); text-align: left; color: var(--text-dim);
+       font-weight: 500; font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em;
+       padding: 10px 12px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+  td { padding: 7px 12px; border-bottom: 1px solid var(--border); vertical-align: middle; height: 32px; }
   tbody tr { cursor: pointer; }
-  tbody tr:hover, tbody tr.secili { background: #1d2430; }
-  td.alan { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13px; word-break: break-all; }
-  td.saat, td.puan { color: var(--soluk); white-space: nowrap; font-variant-numeric: tabular-nums; }
-  .rozet { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 12px;
-           border: 1px solid currentColor; color: var(--gri); white-space: nowrap; }
-  .rozet.oltalama { color: var(--kirmizi); }
-  .rozet.marka_taklidi, .rozet.giris_formu { color: var(--sari); }
-  .rozet.gercek_site, .rozet.zararsiz { color: var(--yesil); }
-  .rozet.bekliyor { color: var(--vurgu); }
-  aside { background: var(--kart); border: 1px solid var(--cizgi); border-radius: 10px; padding: 16px;
+  tbody tr:nth-child(even) { background: var(--bg-alt); }
+  tbody tr:hover { background: var(--surface-2); }
+  tbody tr.secili { background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--accent); }
+  /* Sol şerit yalnızca tek bir anlam taşır: önem derecesi */
+  td:first-child { border-left: 4px solid transparent; }
+  tr.tehlike td:first-child { border-left-color: var(--danger); }
+  tr.uyari td:first-child { border-left-color: var(--warning); }
+  th.sag, td.sag { text-align: right; }
+  td.saat { color: var(--text-muted); white-space: nowrap; }
+  td.alan { word-break: break-all; }
+  td.marka { color: var(--text-muted); white-space: nowrap; }
+
+  .rozet { display: inline-block; font: 500 10px/18px var(--mono); text-transform: uppercase;
+           letter-spacing: 0.04em; padding: 0 7px; border-radius: 999px; white-space: nowrap;
+           color: var(--text-muted); background: var(--surface-2); border: 1px solid var(--border-strong); }
+  .rozet.tehlike { color: var(--danger); border-color: color-mix(in srgb, var(--danger) 45%, transparent); }
+  .rozet.uyari { color: var(--warning); border-color: color-mix(in srgb, var(--warning) 45%, transparent); }
+  .rozet.iyi { color: var(--success); border-color: color-mix(in srgb, var(--success) 35%, transparent); }
+
+  /* Ayrıntı */
+  aside { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 20px;
           align-self: start; position: sticky; top: 16px; }
-  aside h2 { margin: 0 0 4px; font-size: 15px; word-break: break-all; }
-  aside dl { display: grid; grid-template-columns: 90px 1fr; gap: 4px 10px; margin: 12px 0; }
-  aside dt { color: var(--soluk); }
+  aside h2 { margin: 0 0 6px; font: 500 15px/1.35 var(--mono); word-break: break-all; }
+  aside dl { display: grid; grid-template-columns: 80px 1fr; gap: 6px 12px; margin: 16px 0; }
+  aside dt { color: var(--text-dim); font-size: 12px; }
   aside dd { margin: 0; word-break: break-word; }
-  aside img { width: 100%; border-radius: 6px; border: 1px solid var(--cizgi); background: #fff; }
-  .ipucu { color: var(--soluk); padding: 24px; text-align: center; }
+  aside img { display: block; width: 100%; border-radius: 6px; border: 1px solid var(--border-strong); background: #fff; }
+  .bos { padding: 40px 20px; text-align: center; color: var(--text-muted); }
+  .bos::before { content: ""; display: block; width: 40px; height: 40px; margin: 0 auto 12px;
+                 border-radius: 50%; border: 2px dashed var(--accent-soft); }
+
+  @media (max-width: 1100px) { main { grid-template-columns: 1fr; } aside { position: static; } }
+  @media (max-width: 640px) {
+    header { flex-wrap: wrap; padding: 20px 16px 12px; }
+    #durum { margin-left: 0; width: 100%; }
+    .sayi { padding: 12px 16px; min-width: 96px; }
+    #filtre, main { padding-left: 16px; padding-right: 16px; }
+    select { flex: 1; }
+    .gizle-mobil { display: none; }
+    /* Saat sütunu gizlenince önem şeridi bir sonraki hücreye geçer */
+    td:nth-child(2) { border-left: 4px solid transparent; }
+    tr.tehlike td:nth-child(2) { border-left-color: var(--danger); }
+    tr.uyari td:nth-child(2) { border-left-color: var(--warning); }
+  }
 </style>
 </head>
 <body>
 <header>
-  <h1>Olta</h1><span>Türk markalarını taklit eden yeni alan adları</span>
-  <div id="canli">canlı</div>
+  <h1>Olta</h1>
+  <p>Türk markalarını taklit eden yeni alan adları</p>
+  <div id="durum" class="mono">bağlanıyor…</div>
 </header>
 <div id="sayilar"></div>
 <div id="filtre">
-  <select id="sinif"><option value="">Tüm sınıflar</option></select>
-  <select id="marka"><option value="">Tüm markalar</option></select>
-  <select id="min_puan">
-    <option value="">Tüm puanlar</option><option value="60">60 ve üstü</option>
-    <option value="80">80 ve üstü</option><option value="90">90 ve üstü</option>
+  <select id="sinif" aria-label="Sınıf"><option value="">Tüm sınıflar</option></select>
+  <select id="marka" aria-label="Marka"><option value="">Tüm markalar</option></select>
+  <select id="min_puan" aria-label="En düşük puan">
+    <option value="">Tüm puanlar</option><option value="60">60+</option>
+    <option value="80">80+</option><option value="90">90+</option>
   </select>
-  <input id="ara" placeholder="Alan adında ara">
+  <input id="ara" placeholder="alan adında ara" aria-label="Alan adında ara">
 </div>
 <main>
   <div class="tablo">
     <table>
-      <thead><tr><th>Görülme</th><th>Puan</th><th>Marka</th><th>Alan adı</th><th>Sınıf</th></tr></thead>
+      <thead><tr>
+        <th class="gizle-mobil">Görülme</th><th class="sag">Puan</th><th class="gizle-mobil">Marka</th><th>Alan adı</th><th>Sınıf</th>
+      </tr></thead>
       <tbody id="satirlar"></tbody>
     </table>
-    <div class="ipucu" id="bos" hidden>Bu filtreye uyan kayıt yok.</div>
+    <div class="bos" id="bos" hidden>Bu filtreye uyan kayıt yok.</div>
   </div>
-  <aside id="detay"><div class="ipucu">Ayrıntı için bir satıra bas.</div></aside>
+  <aside id="detay"><div class="bos">Ayrıntı için bir satıra bas.</div></aside>
 </main>
 
 <script>
 const SINIFLAR = ["oltalama", "marka_taklidi", "giris_formu", "park", "gercek_site",
                   "zararsiz", "bos", "acilmadi", "engellendi"];
+// Sınıf -> önem derecesi; renk ve sol şerit buna göre
+const DERECE = { oltalama: "tehlike", marka_taklidi: "uyari", giris_formu: "uyari",
+                 gercek_site: "iyi", zararsiz: "iyi" };
+// Ekranda görünen Türkçe adlar (veritabanında ASCII duruyor)
+const ETIKET = { oltalama: "oltalama", marka_taklidi: "marka taklidi", giris_formu: "giriş formu",
+                 park: "park", gercek_site: "gerçek site", zararsiz: "zararsız", bos: "boş",
+                 acilmadi: "açılmadı", engellendi: "engellendi", bekliyor: "sırada" };
 const $ = (id) => document.getElementById(id);
 let secili = null;   // seçili satırın alan adı
 let sonVeri = [];
@@ -98,19 +157,26 @@ function eleman(etiket, yazi, sinif) {
   return e;
 }
 
-for (const s of SINIFLAR) $("sinif").append(new Option(s, s));
+// Bugün görülen için yalnızca saat, eskiler için tarih + saat
+function zaman(iso) {
+  const [gun, saat] = iso.split("T");
+  return gun === new Date().toISOString().slice(0, 10) ? saat : `${gun.slice(5)} ${saat.slice(0, 5)}`;
+}
+
+for (const s of SINIFLAR) $("sinif").append(new Option(ETIKET[s], s));
 
 async function yenile() {
   const filtre = new URLSearchParams();
   for (const ad of ["sinif", "marka", "min_puan", "ara"]) if ($(ad).value) filtre.set(ad, $(ad).value);
   try {
     const yanit = await (await fetch("/api/supheliler?" + filtre)).text();
-    $("canli").className = ""; $("canli").textContent = "canlı";
+    $("durum").className = "mono";
+    $("durum").textContent = "son kontrol " + new Date().toLocaleTimeString("tr-TR");
     if (yanit === sonYanit) return;  // yeni bir şey yoksa tabloya dokunma
     sonYanit = yanit;
     ciz(JSON.parse(yanit));
   } catch {
-    $("canli").className = "kopuk"; $("canli").textContent = "bağlantı yok";
+    $("durum").className = "mono kopuk"; $("durum").textContent = "panel sunucusuna ulaşılamıyor";
   }
 }
 
@@ -118,10 +184,11 @@ function ciz(veri) {
   sonVeri = veri.satirlar;
 
   const toplam = Object.values(veri.sayilar).reduce((a, b) => a + b, 0);
-  const kutular = [["toplam", toplam], ...["oltalama", "marka_taklidi", "park", "acilmadi", "bekliyor"]
-    .map((s) => [s, veri.sayilar[s] || 0])];
-  $("sayilar").replaceChildren(...kutular.map(([ad, adet]) => {
-    const k = eleman("div", null, "sayi");
+  const kutular = [["toplam", toplam, ""], ["oltalama", veri.sayilar.oltalama || 0, "tehlike"],
+    ["marka taklidi", veri.sayilar.marka_taklidi || 0, "uyari"], ["park", veri.sayilar.park || 0, ""],
+    ["açılmadı", veri.sayilar.acilmadi || 0, ""], ["sırada", veri.sayilar.bekliyor || 0, ""]];
+  $("sayilar").replaceChildren(...kutular.map(([ad, adet, derece]) => {
+    const k = eleman("div", null, "sayi " + (adet ? derece : ""));
     k.append(eleman("b", adet), eleman("small", ad));
     return k;
   }));
@@ -132,13 +199,21 @@ function ciz(veri) {
   $("marka").value = seciliMarka;
 
   $("satirlar").replaceChildren(...veri.satirlar.map((s) => {
-    const tr = eleman("tr", null, s.alan === secili ? "secili" : "");
     const sinif = s.sinif || "bekliyor";
+    const derece = DERECE[sinif] || "";
+    const tr = eleman("tr", null, [derece, s.alan === secili ? "secili" : ""].join(" ").trim());
+    tr.tabIndex = 0;  // klavyeyle de seçilebilsin
     const rozet = eleman("td");
-    rozet.append(eleman("span", sinif, "rozet " + sinif));
-    tr.append(eleman("td", s.gorulme.replace("T", " "), "saat"), eleman("td", s.puan, "puan"),
-              eleman("td", s.marka), eleman("td", s.alan, "alan"), rozet);
-    tr.onclick = () => { secili = s.alan; ciz({ ...veri }); };
+    rozet.append(eleman("span", ETIKET[sinif] || sinif, "rozet " + derece));
+    tr.append(eleman("td", zaman(s.gorulme), "saat num gizle-mobil"), eleman("td", s.puan, "sag num"),
+              eleman("td", s.marka, "marka gizle-mobil"), eleman("td", s.alan, "alan mono"), rozet);
+    const sec = () => {
+      secili = s.alan;
+      ciz({ ...veri });
+      if (matchMedia("(max-width: 1100px)").matches) $("detay").scrollIntoView({ behavior: "smooth" });
+    };
+    tr.onclick = sec;
+    tr.onkeydown = (e) => { if (e.key === "Enter") sec(); };
     return tr;
   }));
   $("bos").hidden = veri.satirlar.length > 0;
@@ -149,7 +224,7 @@ function detayCiz() {
   const s = sonVeri.find((x) => x.alan === secili);
   if (!s) return;
   const dl = eleman("dl");
-  const bilgi = [["Marka", s.marka], ["Puan", `${s.puan} (${s.neden})`], ["Sınıf", s.sinif || "ziyaret bekliyor"],
+  const bilgi = [["Marka", s.marka], ["Puan", `${s.puan} · ${s.neden}`], ["Sınıf", ETIKET[s.sinif] || "ziyaret bekliyor"],
                  ["Gerekçe", s.gerekce], ["HTTP", s.http_durumu], ["Son adres", s.son_url],
                  ["Başlık", s.baslik], ["Görülme", s.gorulme.replace("T", " ")]];
   for (const [ad, deger] of bilgi) if (deger != null && deger !== "") dl.append(eleman("dt", ad), eleman("dd", deger));
@@ -165,7 +240,7 @@ function detayCiz() {
 
 for (const ad of ["sinif", "marka", "min_puan", "ara"]) $(ad).addEventListener("input", yenile);
 yenile();
-setInterval(yenile, 3000);  // "canlı": 3 saniyede bir yeni veriyi çek
+setInterval(yenile, 3000);  // 3 saniyede bir yeni veriyi çek
 </script>
 </body>
 </html>
