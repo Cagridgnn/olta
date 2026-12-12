@@ -25,19 +25,25 @@ yayına girdikleri anda yakalamak, kanıtını toplamak ve canlı bir panelde g�
 
 9 Aralık 2026: `~/Desktop/olta` diskte kaybolmuştu (ne çöpte ne GitHub'da). Kod konuşma
 geçmişinden `~/Olta` içine aynen yeniden yazıldı. Eski `olta.db` ve ekran görüntüleri yok.
+Kod artık özel depoda: https://github.com/Cagridgnn/olta
+
+13 Aralık 2026:
+- Google Argon/Xenon 2027h1 "salt okunur" olmuştu, sistem fiilen hiçbir şey yakalamıyordu.
+  Okuyucu yeni "tiled" (Static CT) biçime geçirildi; artık Let's Encrypt Sycamore (~317/sn) ve
+  Google Plumbersarms (~216/sn) dinleniyor, tek istekte 256 sertifika. 3 dakikalık denemede
+  ~160.000 sertifika tarandı, iki kayıt da akışa yetişti, 4 şüpheli yakalanıp ziyaret edildi.
+- Açılmayan site 1 saat sonra tekrar deneniyor (en fazla 3 kez).
+- `1` rakamı hem `l` hem `i` sayılıyor (`1sbank`, `z1raat`).
+- Panel `design-md-library` Warp x Sentry sistemiyle yeniden tasarlandı.
 
 - Çalıştırma: `uv run olta.py` (dinleyici + ziyaretçi), `python3 panel.py` (http://localhost:8000).
 - Testler: `python3 -m unittest`.
-- Hız: 12 paralel bağlantıyla saniyede ~350-400 sertifika; kayıt saniyede ~230 büyüyor.
-- Ağ notu: okul ağındaki FortiGuard yeni alan adlarını engelliyor, ziyaretler `engellendi`
-  ya da `acilmadi` düşüyor. Ekran görüntüsü için filtresiz ağ gerekir.
+- Ağ notu: okul ağındaki FortiGuard yeni alan adlarını engelliyor. Ekran görüntüsü için filtresiz ağ gerekir.
 - Henüz gerçek bir oltalama sayfası yakalanmadı; `oltalama` sınıfı yalnızca örnek HTML ile test edildi.
 - Linux kurulumu (`kurulum/`) hiçbir sunucuda denenmedi.
+- Nisan 2027 civarında `olta.py` içindeki kayıt adresleri 2027h2'ye güncellenmeli.
 
 Çağrı'nın yapacakları:
 1. Evde birkaç saat çalıştırıp gerçek veri toplamak.
-2. GitHub'da depo açıp kodu göndermek.
-3. Sunucu kiralayıp `kurulum/KURULUM.md`'yi izlemek.
+2. Sunucu kiralayıp `kurulum/KURULUM.md`'yi izlemek.
 
-Sonraki geliştirme fikirleri: birden fazla CT kaydı dinlemek, açılmayan siteyi sonra tekrar
-denemek, `1` rakamını `i` olarak da saymak.

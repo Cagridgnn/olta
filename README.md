@@ -12,16 +12,16 @@ görüntüsünü alır, sayfayı sınıflandırır ve hepsini canlı bir panelde
 
 ```
 CT kaydı ──> olta.py ──> benzerlik.py ──> olta.db ──> ziyaret.py ──> siniflandir.py
-(Google Argon)  dinle       puanla         kuyruk       ekran görüntüsü    sınıf ver
-                                              │
+(Sycamore,       dinle       puanla         kuyruk       ekran görüntüsü    sınıf ver
+Plumbersarms)                                 │
                                               └──> panel.py ──> tarayıcı
 ```
 
 | Dosya | İşi |
 |---|---|
-| `olta.py` | CT kaydını 12 paralel bağlantıyla okur, sertifikadan alan adlarını çıkarır |
+| `olta.py` | İki CT kaydını 256'lık karolar halinde okur, sertifikadan alan adlarını çıkarır |
 | `benzerlik.py` | Alan adına 0-100 puan verir: harf değiştirme, yem kelimesi, yanlış yazım |
-| `kayit.py` | SQLite tablosu; hem kayıt hem ziyaret kuyruğu |
+| `kayit.py` | SQLite tablosu; hem kayıt hem ziyaret kuyruğu, açılmayan siteyi 1 saat sonra tekrar dener |
 | `ziyaret.py` | Siteyi temiz bir tarayıcı oturumunda açar, ekran görüntüsü ve HTML'i saklar |
 | `siniflandir.py` | Sayfayı kurallarla sınıflandırır: oltalama, park, gerçek site, zararsız... |
 | `panel.py`, `panel.html` | Filtrelenebilen canlı panel |
@@ -43,7 +43,7 @@ Sunucuya kurulum: [kurulum/KURULUM.md](kurulum/KURULUM.md).
 
 - Yalnızca herkese açık kayıtları okur ve siteleri sıradan bir ziyaretçi gibi açar.
   Hiçbir şeye tıklamaz, form doldurmaz, giriş denemez, dosya indirmez.
-- Tek bir CT kaydını dinler (Google Argon); bütün sertifikaları görmez.
+- İki CT kaydını dinler (Let's Encrypt Sycamore, Google Plumbersarms); bütün sertifikaları görmez.
 - Sınıflandırma kural tabanlıdır ve yalnızca HTML'e bakar; logo benzerliğini görmez.
 - "Oltalama" etiketi bir tahmindir, kesin hüküm değildir. Bir siteyi bildirmeden önce
   ekran görüntüsüne insan gözüyle bakılmalıdır.

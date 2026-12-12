@@ -73,13 +73,15 @@ def parca_puani(parca):
     """Tek bir parçayı bütün marka kelimeleriyle karşılaştırır.
     En yüksek (puan, marka, neden) üçlüsünü ya da None döndürür."""
     sade = sadelestir(parca)
+    # 1 hem l hem i yerine kullanılır (1sbank, z1raat); harf değiştirmede ikisini de dene.
+    sadeler = {sade, sadelestir(parca.replace("1", "i"))}
     en_iyi = None
     for marka, (kelimeler, _) in MARKALAR.items():
         for k in kelimeler:
             sinir = 1 if len(k) < 10 else 2  # ancak uzun kelimede 2 harf hataya izin ver
             if parca == k:
                 sonuc = (60, marka, "marka adı geçiyor")
-            elif sade == k:
+            elif k in sadeler:
                 sonuc = (90, marka, f"harf değiştirme ({parca} = {k})")
             elif len(k) < 5:
                 continue  # kısa kelimede (ptt) gevşek karşılaştırma çok yanlış alarm verir

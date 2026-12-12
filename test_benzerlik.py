@@ -9,6 +9,8 @@ YAKALANMALI = [
     "e-devlet.basvuru-onay.xyz",  # tireyle bölünmüş marka
     "turkiye.gov.tr.sorgu.info",  # gerçek adresi başa koyma hilesi
     "akb4nk.net",                 # rakamla harf değiştirme
+    "1sbank-giris.com",           # 1 rakamı i yerine
+    "z1raat.net",
     "xn--akbnk-6ve.com",          # Kiril а ile yazılmış akbаnk
     "trendyoll.shop",             # yanlış yazım
     "pttkargotakip.com",          # bitişik yem kelimesi

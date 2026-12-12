@@ -5,9 +5,12 @@ ziyaret_zamani boş olanları sırayla alır. Program kapanıp açılsa da kuyru
 """
 
 import sqlite3
-from datetime import datetime
+from datetime import datetime, timedelta
 
 DOSYA = "olta.db"
+# Sertifika çoğu zaman site yayına girmeden kesilir; açılmayan siteye bir süre sonra tekrar bakarız.
+TEKRAR_ARALIGI = timedelta(hours=1)
+EN_FAZLA_DENEME = 3
 
 SEMA = """
 CREATE TABLE IF NOT EXISTS supheliler (
@@ -24,7 +27,8 @@ CREATE TABLE IF NOT EXISTS supheliler (
     html            TEXT,              -- dosya yolu
     hata            TEXT,              -- site açılamadıysa neden
     sinif           TEXT,              -- oltalama, park, zararsiz... (siniflandir.py)
-    gerekce         TEXT
+    gerekce         TEXT,
+    deneme          INTEGER NOT NULL DEFAULT 0  -- kaç kez ziyaret edildi
 )
 """
 
@@ -38,6 +42,9 @@ def baglan():
     db = sqlite3.connect(DOSYA, timeout=10)
     db.row_factory = sqlite3.Row  # sütunlara adıyla erişmek için
     db.execute(SEMA)
+    # Bu sütun sonradan eklendi; eski veritabanında yoksa ekle.
+    if "deneme" not in [s["name"] for s in db.execute("PRAGMA table_info(supheliler)")]:
+        db.execute("ALTER TABLE supheliler ADD COLUMN deneme INTEGER NOT NULL DEFAULT 0")
     return db
 
 
@@ -52,9 +59,15 @@ def ekle(db, alan, puan, marka, neden):
 
 
 def siradaki(db):
-    """Ziyaret bekleyenlerden en yüksek puanlıyı döndürür, yoksa None."""
+    """Sıradaki ziyareti döndürür, yoksa None. Önce hiç ziyaret edilmemişler (yüksek puan önce),
+    sonra açılmayıp tekrar denenme zamanı gelenler."""
+    esik = (datetime.now() - TEKRAR_ARALIGI).isoformat(timespec="seconds")
     return db.execute(
-        "SELECT * FROM supheliler WHERE ziyaret_zamani IS NULL ORDER BY puan DESC, gorulme LIMIT 1"
+        """SELECT * FROM supheliler
+           WHERE ziyaret_zamani IS NULL
+              OR (sinif = 'acilmadi' AND deneme < ? AND ziyaret_zamani < ?)
+           ORDER BY ziyaret_zamani IS NOT NULL, puan DESC, gorulme LIMIT 1""",
+        (EN_FAZLA_DENEME, esik),
     ).fetchone()
 
 
@@ -62,5 +75,7 @@ def ziyaret_yaz(db, alan, sonuc):
     """Ziyaret sonucunu (sütun adı -> değer sözlüğü) satıra işler."""
     sonuc = {"ziyaret_zamani": simdi(), **sonuc}
     sutunlar = ", ".join(f"{ad} = ?" for ad in sonuc)
-    db.execute(f"UPDATE supheliler SET {sutunlar} WHERE alan = ?", (*sonuc.values(), alan))
+    db.execute(
+        f"UPDATE supheliler SET {sutunlar}, deneme = deneme + 1 WHERE alan = ?", (*sonuc.values(), alan)
+    )
     db.commit()

@@ -46,6 +46,7 @@ def ziyaret_et(tarayici, alan):
             "baslik": sayfa.title(),
             "ekran_goruntusu": f"{dosya}.png",
             "html": f"{dosya}.html",
+            "hata": None,  # önceki başarısız denemenin hatası kalmasın
         }
     except Error as hata:
         if not tarayici.is_connected():

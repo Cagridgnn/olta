@@ -7,29 +7,31 @@ veritabanına yaz ve siteyi ziyaret edip kanıt topla.
 Bu dosya yalnızca herkese açık CT kaydını okur. Siteleri ziyaret eden kısım ziyaret.py.
 """
 
-import base64
+import gzip
 import http.client
-import json
 import ssl
 import sys
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
+from urllib.parse import urlsplit
 
 import kayit
-import ziyaret
 from benzerlik import ESIK, puanla
 
-# Google'ın Argon kaydı. Sertifikalar bitiş tarihine göre kayıtlara dağıtılır;
-# bugün kesilen 90 günlük sertifikalar 2027'nin ilk yarısında biter, o yüzden 2027h1.
-SUNUCU = "ct.googleapis.com"
-YOL = "/logs/us1/argon2027h1/ct/v1"
-
-# Bu kayıt istek başına en fazla 32 girdi veriyor ve saniyede ~230 sertifika büyüyor.
-# Sırayla istek atarak yetişemeyiz, o yüzden aynı anda birkaç parça isteriz.
-PARCA = 32
-PARALEL = 12
+# Dinlenen CT kayıtları. Bunlar "tiled" (Static CT) kayıtlar: sertifikalar 256'lık
+# hazır dosyalar ("karo") halinde sunulur, tek istekte 256 sertifika gelir.
+# Biri Let's Encrypt'in, biri Google'ın; sertifika her CA'dan en az iki kayda yazılır.
+# Sertifikalar bitiş tarihine göre kayıtlara dağıtılır; bugün kesilen 90 günlük
+# sertifikalar 2027'nin ilk yarısında biter, o yüzden 2027h1.
+# shortcut: Nisan 2027 civarında yeni sertifikalar 2027h2 kayıtlarına geçer, o zaman adresleri güncelle.
+KAYITLAR = {
+    "sycamore": "https://mon.sycamore.ct.letsencrypt.org/2027h1",
+    "plumbersarms": "https://storage.googleapis.com/plumbersarms2027h1.prod.certificate.transparency.goog",
+}
+KARO = 256    # bir karodaki sertifika sayısı
+PARALEL = 4   # aynı anda indirilen karo sayısı
 
 # Sertifikanın içinde alan adlarının durduğu bölümün (Subject Alternative Name)
 # kimliği: OID 2.5.29.17'nin DER ile yazılmış hali.
@@ -46,11 +48,13 @@ if not TLS.get_ca_certs():
 yerel = threading.local()
 
 
-def istek(yol):
-    if not hasattr(yerel, "baglanti"):
-        yerel.baglanti = http.client.HTTPSConnection(SUNUCU, timeout=20, context=TLS)
+def istek(adres):
+    """Adresi getirir, gövdeyi bayt olarak döndürür."""
+    url = urlsplit(adres)
+    if not hasattr(yerel, "baglanti"):  # her iş parçacığı tek bir sunucuyla konuşur
+        yerel.baglanti = http.client.HTTPSConnection(url.hostname, timeout=20, context=TLS)
     try:
-        yerel.baglanti.request("GET", f"{YOL}/{yol}")
+        yerel.baglanti.request("GET", url.path)
         yanit = yerel.baglanti.getresponse()
         govde = yanit.read()
     except (OSError, http.client.HTTPException) as hata:
@@ -58,8 +62,52 @@ def istek(yol):
         del yerel.baglanti
         raise OSError(f"bağlantı koptu: {hata!r}")
     if yanit.status != 200:
-        raise OSError(f"HTTP {yanit.status}")
-    return json.loads(govde)
+        raise OSError(f"HTTP {yanit.status} {url.path}")
+    return gzip.decompress(govde) if govde[:2] == b"\x1f\x8b" else govde  # bazı sunucular sıkıştırır
+
+
+def agac_boyu(kayit_adresi):
+    """Kayıtta şu an kaç sertifika var. checkpoint dosyasının 2. satırı."""
+    return int(istek(f"{kayit_adresi}/checkpoint").split(b"\n")[1])
+
+
+def karo_yolu(n):
+    """Karo numarasını adrese çevirir: 1234067 -> x001/x234/067 (C2SP tlog-tiles)."""
+    parcalar = []
+    while True:
+        parcalar.append(f"{n % 1000:03d}")
+        n //= 1000
+        if n == 0:
+            break
+    return "/".join(["x" + p for p in reversed(parcalar[1:])] + [parcalar[0]])
+
+
+def karo_sertifikalari(veri):
+    """Bir karonun baytlarını sertifikalara böler. Her girdi (Static CT TileLeaf):
+    zaman(8) tür(2), sonra türe göre sertifika ya da ön sertifika, uzantılar ve zincir."""
+    i = 0
+    sertifikalar = []
+
+    def oku(boy_bayt):  # başında uzunluğu yazan bir alanı okur
+        nonlocal i
+        boy = int.from_bytes(veri[i : i + boy_bayt], "big")
+        alan = veri[i + boy_bayt : i + boy_bayt + boy]
+        i += boy_bayt + boy
+        return alan
+
+    while i < len(veri):
+        tur = int.from_bytes(veri[i + 8 : i + 10], "big")
+        i += 10
+        if tur == 0:  # normal sertifika
+            sertifikalar.append(oku(3))
+            oku(2)  # uzantılar
+        else:  # ön sertifika: alan adları TBS kısmında
+            i += 32  # yayıncının anahtar özeti
+            sertifikalar.append(oku(3))
+            oku(2)  # uzantılar
+            oku(3)  # ön sertifikanın tamamı; alan adları zaten TBS'den alındı
+        oku(2)  # zincir parmak izleri
+    return sertifikalar
 
 
 def tlv(veri, i):
@@ -93,54 +141,55 @@ def alan_adlari(yaprak):
     return adlar
 
 
-def parca_getir(bas, son):
-    """bas'tan başlayıp bir sonraki 32'lik sınıra kadar olan girdileri getirir."""
-    bitis = min(bas - bas % PARCA + PARCA - 1, son - 1)
-    return istek(f"get-entries?start={bas}&end={bitis}")["entries"]
-
-
-def main():
-    geri = int(sys.argv[1]) if len(sys.argv) > 1 else 0
-    son = istek("get-sth")["tree_size"]  # kayıtta şu an kaç sertifika var
-    konum = son - geri
+def dinle(ad, kayit_adresi, geri):
+    """Tek bir CT kaydını sonsuza kadar okur. Her kayıt kendi iş parçacığında çalışır."""
+    son = agac_boyu(kayit_adresi)
+    karo = max(son - geri, 0) // KARO  # sıradaki okunacak karo
     db = kayit.baglan()
-    # Ziyaretçi ayrı iş parçacığında çalışır; yavaş bir site dinlemeyi durdurmasın.
-    threading.Thread(target=ziyaret.dongu, daemon=True).start()
     taranan = 0
     havuz = ThreadPoolExecutor(PARALEL)
-    print(f"Dinleniyor: https://{SUNUCU}{YOL}  (başlangıç: {konum})", flush=True)
+    print(f"Dinleniyor: {kayit_adresi}  (başlangıç: {karo * KARO})", flush=True)
 
     while True:
         try:
-            if konum >= son:  # hepsini okuduk, yenileri gelsin diye bekle
+            # Yalnızca dolmuş karoları okuruz; yarım karo birkaç saniyede dolar.
+            hazir = son // KARO
+            if karo >= hazir:
                 time.sleep(3)
-                son = istek("get-sth")["tree_size"]
+                son = agac_boyu(kayit_adresi)
                 continue
-            # İlk parça konum'dan, sonrakiler 32'nin katlarından başlar.
-            ilk_sinir = konum - konum % PARCA + PARCA
-            baslar = [konum, *range(ilk_sinir, min(son, ilk_sinir + PARCA * (PARALEL - 1)), PARCA)]
-            girdiler = []
-            for bas, parca in zip(baslar, havuz.map(lambda b: parca_getir(b, son), baslar)):
-                girdiler += parca
-                if bas + len(parca) < min(bas - bas % PARCA + PARCA, son):
-                    break  # sunucu eksik verdi; arada boşluk kalmasın diye burada dur
+            sira = range(karo, min(hazir, karo + PARALEL))
+            karolar = list(havuz.map(lambda n: istek(f"{kayit_adresi}/tile/data/{karo_yolu(n)}"), sira))
         except (OSError, ValueError) as hata:
-            print(f"[bağlantı sorunu, 5 sn sonra tekrar] {hata}", file=sys.stderr)
+            print(f"[{ad}: bağlantı sorunu, 5 sn sonra tekrar] {hata}", file=sys.stderr)
             time.sleep(5)
             continue
 
-        konum += len(girdiler)  # sunucu istediğimizden azını verebilir
-        for girdi in girdiler:
-            taranan += 1
-            for alan in alan_adlari(base64.b64decode(girdi["leaf_input"])):
-                alan = alan.removeprefix("*.")
-                sonuc = puanla(alan)
-                # ekle() adı daha önce gördüysek False döner; böylece her ad bir kez yazılır.
-                if sonuc and sonuc[0] >= ESIK and kayit.ekle(db, alan, *sonuc):
-                    puan, marka, neden = sonuc
-                    print(f"{datetime.now():%H:%M:%S}  {puan:>3}  {marka:<14} {alan}  [{neden}]", flush=True)
-            if taranan % 5000 == 0:
-                print(f"[{taranan} sertifika tarandı, kuyrukta {son - konum}]", file=sys.stderr)
+        karo += len(karolar)
+        for veri in karolar:
+            for sertifika in karo_sertifikalari(veri):
+                taranan += 1
+                for alan in alan_adlari(sertifika):
+                    alan = alan.removeprefix("*.")
+                    sonuc = puanla(alan)
+                    # ekle() adı daha önce gördüysek False döner; böylece her ad bir kez yazılır.
+                    if sonuc and sonuc[0] >= ESIK and kayit.ekle(db, alan, *sonuc):
+                        puan, marka, neden = sonuc
+                        print(f"{datetime.now():%H:%M:%S}  {puan:>3}  {marka:<14} {alan}  [{neden}]", flush=True)
+                if taranan % 20000 == 0:
+                    print(f"[{ad}: {taranan} sertifika tarandı, kuyrukta {son - karo * KARO}]", file=sys.stderr)
+
+
+def main():
+    import ziyaret  # playwright yalnızca ziyaret için gerekli; testler onsuz çalışsın
+
+    geri = int(sys.argv[1]) if len(sys.argv) > 1 else 0
+    # Ziyaretçi ayrı iş parçacığında çalışır; yavaş bir site dinlemeyi durdurmasın.
+    threading.Thread(target=ziyaret.dongu, daemon=True).start()
+    for ad, kayit_adresi in KAYITLAR.items():
+        threading.Thread(target=dinle, args=(ad, kayit_adresi, geri), daemon=True).start()
+    while True:  # iş parçacıkları arka planda; ana program Ctrl+C'ye kadar beklesin
+        time.sleep(1)
 
 
 if __name__ == "__main__":
