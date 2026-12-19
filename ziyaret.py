@@ -39,7 +39,13 @@ def ziyaret_et(tarayici, alan):
         yanit = sayfa.goto(f"https://{alan}", timeout=15_000, wait_until="load")
         sayfa.wait_for_timeout(1500)  # sayfa kendini çizsin
         sayfa.screenshot(path=f"{dosya}.png")
-        Path(f"{dosya}.html").write_text(sayfa.content(), encoding="utf-8")
+        html = sayfa.content()
+        for cerceve in sayfa.frames[1:]:  # iframe içleri: sahte sayfa asıl içeriği oraya gizleyebilir
+            try:
+                html += cerceve.content()
+            except Error:
+                pass  # çerçeve bu arada kapanmış olabilir; ana sayfa yeter
+        Path(f"{dosya}.html").write_text(html, encoding="utf-8")
         return {
             "http_durumu": yanit.status if yanit else None,
             "son_url": sayfa.url,

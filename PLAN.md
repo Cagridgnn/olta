@@ -19,6 +19,33 @@ yayına girdikleri anda yakalamak, kanıtını toplamak ve canlı bir panelde g�
 4. Sınıflandırma: sayfa gerçekten oltalama mı, zararsız mı.
 5. Canlı panel: yakalananların aktığı, filtrelenebilen site.
 6. Yayına alma: sunucuda kesintisiz çalıştır. Bulguları USOM'a bildirmeyi değerlendir.
+7. Tuzak (honeypot) — ERTELENDİ (18 Aralık 2026): ücretsiz sunucu bulunamadı (DigitalOcean
+   öğrenci paketinden çıkmış, Azure öğrenci kaydı reddetti). Sunucusuz tuzak veri toplamaz;
+   Olta Mac'te çalışacak şekilde bitirilir, tuzak ileride sunucu olursa aşağıdaki planla eklenir.
+   Hedef: Olta "Türkiye'yi hedefleyen tehditleri izleyen sistem" olsun. CT/sahte site hattı
+   aynen kalır; yanına kendi yazdığımız bir tuzak ikinci veri kaynağı olarak gelir.
+   - Sensör (`tuzak.py`, ayrı süreç): sahte SSH ve Telnet. SSH protokolü için `asyncssh`
+     sunucu modu; kimlik denemesi kaydı, sahte kabuk, sahte dosya sistemi ve komut yanıtları
+     bizim kodumuz. Hazır honeypot (Cowrie vb.) yok.
+   - Kayıt: olay başına zaman, IP, port, kullanıcı/şifre, komutlar, indirilmek istenen URL.
+     Ülke/ASN yerel GeoIP dosyasından (DB-IP lite); olay başına dış API isteği yok.
+   - Güvenlik (zorunlu): istenen dosyalar indirilmez, yalnızca URL kaydedilir. Hiçbir şey
+     çalıştırılmaz; sahte kabuk gerçek komut çalıştırmaz, dışarı bağlantı açmaz. Sensör ev
+     ağında değil, kendi sunucusunda; gerçek SSH yönetimi başka portta ve yalnızca anahtarla.
+   - Panel: "Saldırılar" sekmesi (canlı akış, harita, en çok denenen kullanıcı/şifre ve
+     komutlar). Aynı IP/ASN hem sahte site barındırıp hem saldırıyorsa işaretlenir.
+   - Sıra: yerelde localhost yüksek portta sensör + testler → sunucuya kurulum (veri erken
+     birikmeye başlasın) → panel ve analiz.
+   Açık noktalar (onaydan önce netleşmeli):
+   - Sensör, Olta'yla aynı sunucuda olmamalı (saldırı çeken makinede panel/veritabanı
+     durmasın). Öneri: öğrenci paketindeki DigitalOcean kredisiyle ikinci küçük droplet
+     (1 GB, ~6 $/ay; ayrı ödeme gerekmez, iki droplet kredinin süresini ~7-8 aya indirir).
+   - Ayrı makine olunca "aynı SQLite" olmaz: sensör kendi `tuzak.db`'sine yazar, Olta
+     sunucusu onu birkaç dakikada bir `rsync` ile çeker, panel iki dosyayı da okur.
+   - Yeni bağımlılıklar indirme onayı ister: `asyncssh` paketi ve DB-IP lite dosyası
+     (CC BY lisansı; panelde atıf gerekir).
+   - Sensörün 22. portu alabilmesi için gerçek SSH'yi başka porta taşırken kendimizi
+     kilitlememek gerek: önce yeni portu açıp denemeli, sonra 22'yi bırakmalı.
 
 ## Durum
 1-5. aşamalar bitti, 6. aşama hazır ama sunucu kiralanmadı.

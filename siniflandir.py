@@ -24,6 +24,10 @@ HASSAS = re.compile(
     r"sifre|parola|password|tc ?kimlik|tckn|kimlik no|kart ?no|kart numara|cvv|cvc|"
     r"son kullanma|musteri no|iban"
 )
+META_ADLARI = {"og:site_name", "og:title", "application-name", "description", "og:description"}
+# "PTT" başka dillerde de geçer (push-to-talk). Türkçe sayfa işareti yoksa PTT'yi marka saymayız.
+# shortcut: Türkçe harf ya da lang="tr" arar; Türkçe harfsiz bir PTT taklidi gelirse kelime listesine geçilmeli.
+TURKCE_IZ = re.compile(r'[ğşıçüö]|lang="tr')
 
 
 def duzlestir(metin):
@@ -41,10 +45,14 @@ class Sayfa(HTMLParser):
         self.gizli = 0  # script/style içindeyken yazıyı sayma
 
     def handle_starttag(self, etiket, ozellikler):
+        o = dict(ozellikler)
         if etiket in ("script", "style"):
             self.gizli += 1
+        elif etiket == "meta" and (o.get("property") or o.get("name") or "") in META_ADLARI:
+            self.yazi.append(o.get("content") or "")  # marka adı görünen yazıda değil burada olabilir
+        elif etiket == "img":
+            self.yazi.append(o.get("alt") or "")  # logo resmi
         elif etiket == "input":
-            o = dict(ozellikler)
             self.alanlar.append(" ".join(o.get(k) or "" for k in ("type", "name", "id", "placeholder")))
 
     def handle_endtag(self, etiket):
@@ -86,7 +94,7 @@ def siniflandir(marka, son_url, html, hata=None):
     sayfa.feed(html)
     yazi = duzlestir(" ".join(sayfa.yazi))
     alanlar = duzlestir(" ".join(sayfa.alanlar))
-    marka_var = marka_geciyor(marka, yazi)
+    marka_var = marka_geciyor(marka, yazi) and (marka != "PTT" or bool(TURKCE_IZ.search(ham)))
     # Şifre kutusu ya da adı/etiketi hassas bilgi çağrıştıran bir form alanı
     form_var = bool(sayfa.alanlar) and bool(HASSAS.search(alanlar) or HASSAS.search(yazi))
 

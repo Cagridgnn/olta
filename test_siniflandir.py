@@ -27,6 +27,16 @@ ALAKASIZ_GIRIS = """<html><body><h1>Forum girişi</h1><form><input name="kullani
 <input type="password" name="parola"></form></body></html>"""
 
 
+# Gerçek yanlış alarm (19 Aralık 2026): İspanyolca telsiz konsolu, PTT = push-to-talk.
+TELSIZ = """<html><head><title>PTT Movilidad · Central</title></head><body><h1>PTT Movilidad</h1>
+<p>Consola de la central</p><form><input name="usuario" placeholder="Código de usuario">
+<input type="password" name="clave"></form></body></html>"""
+
+# Marka adı yalnızca meta etiketinde ve logo resminde, görünen yazıda yok (Trendyol kopyası böyleydi).
+GIZLI_MARKA = """<html><head><meta property="og:site_name" content="Trendyol"></head><body>
+<img src="logo.svg" alt="trendyol"><h1>Kadın Kolye</h1><p>Sepette 1.581 TL</p></body></html>"""
+
+
 class SiniflandirTesti(unittest.TestCase):
     def sinif(self, marka, html, son_url="https://ornek.com/", hata=None):
         return siniflandir(marka, son_url, html, hata)[0]
@@ -45,6 +55,12 @@ class SiniflandirTesti(unittest.TestCase):
     def test_ara_siniflar(self):
         self.assertEqual(self.sinif("Akbank", HABER), "marka_taklidi")
         self.assertEqual(self.sinif("Akbank", ALAKASIZ_GIRIS), "giris_formu")
+
+    def test_turkce_olmayan_ptt_marka_sayilmaz(self):
+        self.assertEqual(self.sinif("PTT", TELSIZ), "giris_formu")
+
+    def test_meta_ve_resimdeki_marka(self):
+        self.assertEqual(self.sinif("Trendyol", GIZLI_MARKA), "marka_taklidi")
 
     def test_gercek_siteye_yonlendirme(self):
         # Gerçek sitede giriş formu olması oltalama değildir.
