@@ -1,8 +1,10 @@
 """Çalıştırma:  python3 -m unittest -v"""
 
+import os
+import time
 import unittest
 
-from olta import alan_adlari, karo_sertifikalari, karo_yolu
+from olta import alan_adlari, bekci, karo_sertifikalari, karo_yolu
 
 
 def boylu(veri, boy_bayt):
@@ -34,3 +36,23 @@ class KaroTesti(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def _takilan(nabiz):
+    """Hiç nabız vermeden donan sahte ziyaretçi; ayrı süreçte çalışacağı için modül düzeyinde."""
+    os.setsid()
+    time.sleep(60)
+
+
+def _calisan(nabiz):
+    """Hemen biten sahte ziyaretçi (çöküş gibi)."""
+
+
+class BekciTesti(unittest.TestCase):
+    def test_takilan_ziyaretci_oldurulur(self):
+        bas = time.time()
+        bekci(_takilan, sure=1, kez=2)  # 60 sn uyusa da her tur ~1 sn'de bitmeli
+        self.assertLess(time.time() - bas, 10)
+
+    def test_olen_ziyaretci_yeniden_baslar(self):
+        bekci(_calisan, sure=60, kez=3)  # 3 kez başlatıp bitmeli, beklemeden

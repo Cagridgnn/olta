@@ -5,6 +5,7 @@ Yalnızca sayfayı açar: hiçbir şeye tıklamaz, form doldurmaz, dosya indirme
 Tek başına deneme:  uv run ziyaret.py example.com
 """
 
+import os
 import re
 import sys
 import time
@@ -62,8 +63,13 @@ def ziyaret_et(tarayici, alan):
         oturum.close()
 
 
-def dongu():
-    """Veritabanında ziyaret bekleyen oldukça sırayla ziyaret eder, yoksa bekler."""
+def dongu(nabiz=None):
+    """Veritabanında ziyaret bekleyen oldukça sırayla ziyaret eder, yoksa bekler.
+
+    nabiz verilirse her turda şimdiki zamanı yazar; olta.bekci() takıldığımızı buradan anlar.
+    """
+    if nabiz is not None:
+        os.setsid()  # Chrome dahil bütün alt süreçler tek grupta olsun; bekçi hepsini birden öldürebilsin
     db = kayit.baglan()
     while True:
         # Günlerce çalışırken tarayıcı çökebilir. Çökerse ziyaretçi sessizce ölmesin,
@@ -73,6 +79,8 @@ def dongu():
                 tarayici = p.chromium.launch(channel=KANAL, headless=True)
                 while True:
                     ziyaret_sirasi(db, tarayici)
+                    if nabiz is not None:
+                        nabiz.value = time.time()
         except Exception as hata:
             print(f"[ziyaretçi yeniden başlıyor] {hata!r}", file=sys.stderr)
             time.sleep(10)
@@ -84,6 +92,7 @@ def ziyaret_sirasi(db, tarayici):
     if satir is None:
         time.sleep(2)
         return
+    kayit.ziyarete_basla(db, satir["alan"])
     sonuc = ziyaret_et(tarayici, satir["alan"])
     html = Path(sonuc["html"]).read_text(encoding="utf-8") if "html" in sonuc else ""
     sonuc["sinif"], sonuc["gerekce"] = siniflandir(

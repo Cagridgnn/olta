@@ -9,6 +9,9 @@ Bu dosya yalnızca herkese açık CT kaydını okur. Siteleri ziyaret eden kıs�
 
 import gzip
 import http.client
+import multiprocessing
+import os
+import signal
 import ssl
 import sys
 import threading
@@ -32,6 +35,7 @@ KAYITLAR = {
 }
 KARO = 256    # bir karodaki sertifika sayısı
 PARALEL = 4   # aynı anda indirilen karo sayısı
+NABIZ_SURESI = 120  # ziyaretçi bu kadar saniye ses vermezse takılmış sayılır (en uzun ziyaret ~50 sn)
 
 # Sertifikanın içinde alan adlarının durduğu bölümün (Subject Alternative Name)
 # kimliği: OID 2.5.29.17'nin DER ile yazılmış hali.
@@ -180,12 +184,36 @@ def dinle(ad, kayit_adresi, geri):
                     print(f"[{ad}: {taranan} sertifika tarandı, kuyrukta {son - karo * KARO}]", file=sys.stderr)
 
 
+def bekci(hedef, sure, kez=None):
+    """hedef(nabiz)'ı ayrı süreçte çalıştırır. Süreç ölürse ya da `sure` saniye nabız
+    vermezse öldürüp yeniden başlatır. kez: kaç tur dönsün (yalnızca testler için).
+
+    Playwright'ın bazı çağrıları (sayfa içeriğini okumak gibi) zaman aşımı tanımıyor;
+    21 Aralık 2026'da ziyaretçi böyle sessizce takıldı, 700'den fazla site ziyaretsiz kaldı.
+    """
+    while kez is None or kez > 0:
+        nabiz = multiprocessing.Value("d", time.time())
+        surec = multiprocessing.Process(target=hedef, args=(nabiz,), daemon=True)
+        surec.start()
+        while surec.is_alive() and time.time() - nabiz.value < sure:
+            time.sleep(1)
+        if surec.is_alive():
+            print(f"[ziyaretçi {sure} sn ses vermedi, yeniden başlıyor]", file=sys.stderr, flush=True)
+            try:
+                os.killpg(surec.pid, signal.SIGKILL)  # hedef kendi süreç grubunu açar; Chrome da ölsün
+            except ProcessLookupError:
+                pass  # tam o anda kendiliğinden bitmiş
+        surec.join()
+        if kez is not None:
+            kez -= 1
+
+
 def main():
     import ziyaret  # playwright yalnızca ziyaret için gerekli; testler onsuz çalışsın
 
     geri = int(sys.argv[1]) if len(sys.argv) > 1 else 0
-    # Ziyaretçi ayrı iş parçacığında çalışır; yavaş bir site dinlemeyi durdurmasın.
-    threading.Thread(target=ziyaret.dongu, daemon=True).start()
+    # Ziyaretçi ayrı süreçte çalışır: yavaş bir site dinlemeyi durdurmasın, takılırsa bekçi kurtarsın.
+    threading.Thread(target=bekci, args=(ziyaret.dongu, NABIZ_SURESI), daemon=True).start()
     for ad, kayit_adresi in KAYITLAR.items():
         threading.Thread(target=dinle, args=(ad, kayit_adresi, geri), daemon=True).start()
     while True:  # iş parçacıkları arka planda; ana program Ctrl+C'ye kadar beklesin

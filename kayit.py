@@ -71,11 +71,22 @@ def siradaki(db):
     ).fetchone()
 
 
+def ziyarete_basla(db, alan):
+    """Ziyaretten ÖNCE çağrılır: denemeyi sayar ve satırı 'açılmadı' diye işaretler.
+    Tarayıcı bu sitede takılıp ziyaret hiç bitmezse kuyruk aynı siteye takılı kalmaz;
+    site 1 saat sonra yeniden denenir. Ziyaret biterse ziyaret_yaz() bunun üstüne yazar."""
+    neden = "ziyaret yarıda kaldı (tarayıcı takıldı)"
+    db.execute(
+        """UPDATE supheliler SET ziyaret_zamani = ?, sinif = 'acilmadi', hata = ?, gerekce = ?,
+           deneme = deneme + 1 WHERE alan = ?""",
+        (simdi(), neden, neden, alan),
+    )
+    db.commit()
+
+
 def ziyaret_yaz(db, alan, sonuc):
     """Ziyaret sonucunu (sütun adı -> değer sözlüğü) satıra işler."""
     sonuc = {"ziyaret_zamani": simdi(), **sonuc}
     sutunlar = ", ".join(f"{ad} = ?" for ad in sonuc)
-    db.execute(
-        f"UPDATE supheliler SET {sutunlar}, deneme = deneme + 1 WHERE alan = ?", (*sonuc.values(), alan)
-    )
+    db.execute(f"UPDATE supheliler SET {sutunlar} WHERE alan = ?", (*sonuc.values(), alan))
     db.commit()

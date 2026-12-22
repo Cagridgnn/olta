@@ -24,6 +24,7 @@ class KuyrukTesti(unittest.TestCase):
 
     def test_yeni_once_sonra_tekrar(self):
         kayit.ekle(self.db, "acilmayan.com", 90, "Akbank", "x")
+        kayit.ziyarete_basla(self.db, "acilmayan.com")
         kayit.ziyaret_yaz(self.db, "acilmayan.com", {"sinif": "acilmadi", "hata": "zaman aşımı"})
         self.assertIsNone(kayit.siradaki(self.db))  # henüz bir saat geçmedi
 
@@ -37,9 +38,21 @@ class KuyrukTesti(unittest.TestCase):
     def test_deneme_siniri(self):
         kayit.ekle(self.db, "hep-kapali.com", 90, "Akbank", "x")
         for _ in range(kayit.EN_FAZLA_DENEME):
+            kayit.ziyarete_basla(self.db, "hep-kapali.com")
             kayit.ziyaret_yaz(self.db, "hep-kapali.com", {"sinif": "acilmadi", "hata": "kapalı"})
         self.eskit("hep-kapali.com", 2)
         self.assertIsNone(kayit.siradaki(self.db))
+
+    def test_takilan_ziyaret_kuyrugu_kilitlemez(self):
+        # 21 Aralık 2026: tarayıcı bir sitede dondu, her yeniden başlatmada yine onu seçti.
+        kayit.ekle(self.db, "zehirli.com", 90, "Ziraat", "x")
+        kayit.ekle(self.db, "sonraki.com", 60, "PTT", "x")
+        kayit.ziyarete_basla(self.db, "zehirli.com")  # ziyaret_yaz hiç gelmedi: takıldı
+        self.assertEqual(kayit.siradaki(self.db)["alan"], "sonraki.com")
+        self.eskit("zehirli.com", 2)
+        kayit.ziyarete_basla(self.db, "sonraki.com")
+        kayit.ziyaret_yaz(self.db, "sonraki.com", {"sinif": "park"})
+        self.assertEqual(kayit.siradaki(self.db)["alan"], "zehirli.com")  # 1 saat sonra yeniden
 
     def test_zararsiz_tekrar_denenmez(self):
         kayit.ekle(self.db, "acik.com", 90, "Akbank", "x")
