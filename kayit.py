@@ -28,9 +28,20 @@ CREATE TABLE IF NOT EXISTS supheliler (
     hata            TEXT,              -- site açılamadıysa neden
     sinif           TEXT,              -- oltalama, park, zararsiz... (siniflandir.py)
     gerekce         TEXT,
-    deneme          INTEGER NOT NULL DEFAULT 0  -- kaç kez ziyaret edildi
-)
+    deneme          INTEGER NOT NULL DEFAULT 0,  -- kaç kez ziyaret edildi
+    liste_zamani    TEXT,              -- Siber Güvenlik Başkanlığı listesine ne zaman girdi
+    son_kontrol     TEXT,              -- oltalama sitesine en son ne zaman bakıldı (takip.py)
+    kapanma         TEXT,              -- sitenin kapandığını ilk ne zaman gördük
+    kapanma_nedeni  TEXT
+);
+-- CT kaydında kaldığımız yer: program yeniden açılınca aradaki sertifikalar kaybolmasın.
+CREATE TABLE IF NOT EXISTS konum (kayit TEXT PRIMARY KEY, karo INTEGER NOT NULL);
 """
+# Sonradan eklenen sütunlar; eski veritabanında yoksa eklenir.
+YENI_SUTUNLAR = {
+    "deneme": "INTEGER NOT NULL DEFAULT 0",
+    "liste_zamani": "TEXT", "son_kontrol": "TEXT", "kapanma": "TEXT", "kapanma_nedeni": "TEXT",
+}
 
 
 def simdi():
@@ -41,11 +52,22 @@ def baglan():
     """Her iş parçacığı kendi bağlantısını açmalı; SQLite bağlantısı paylaşılmaz."""
     db = sqlite3.connect(DOSYA, timeout=10)
     db.row_factory = sqlite3.Row  # sütunlara adıyla erişmek için
-    db.execute(SEMA)
-    # Bu sütun sonradan eklendi; eski veritabanında yoksa ekle.
-    if "deneme" not in [s["name"] for s in db.execute("PRAGMA table_info(supheliler)")]:
-        db.execute("ALTER TABLE supheliler ADD COLUMN deneme INTEGER NOT NULL DEFAULT 0")
+    db.executescript(SEMA)
+    var = {s["name"] for s in db.execute("PRAGMA table_info(supheliler)")}
+    for ad, tur in YENI_SUTUNLAR.items():
+        if ad not in var:
+            db.execute(f"ALTER TABLE supheliler ADD COLUMN {ad} {tur}")
     return db
+
+
+def konum_oku(db, kayit_adresi):
+    satir = db.execute("SELECT karo FROM konum WHERE kayit = ?", (kayit_adresi,)).fetchone()
+    return satir["karo"] if satir else None
+
+
+def konum_yaz(db, kayit_adresi, karo):
+    db.execute("INSERT OR REPLACE INTO konum (kayit, karo) VALUES (?, ?)", (kayit_adresi, karo))
+    db.commit()
 
 
 def ekle(db, alan, puan, marka, neden):

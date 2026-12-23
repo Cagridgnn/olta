@@ -227,6 +227,13 @@ function detayCiz() {
   const bilgi = [["Marka", s.marka], ["Puan", `${s.puan} · ${s.neden}`], ["Sınıf", ETIKET[s.sinif] || "ziyaret bekliyor"],
                  ["Gerekçe", s.gerekce], ["HTTP", s.http_durumu], ["Son adres", s.son_url],
                  ["Başlık", s.baslik], ["Görülme", s.gorulme.replace("T", " ")]];
+  if (s.liste_zamani) {
+    const fark = (new Date(s.liste_zamani) - new Date(s.gorulme)) / 36e5;
+    bilgi.push(["Başkanlık listesi", s.liste_zamani.replace("T", " ") +
+      (fark > 0 ? ` · Olta ${fark.toFixed(1)} saat önce yakaladı` : "")]);
+  }
+  if (s.kapanma) bilgi.push(["Kapandı", `${s.kapanma.replace("T", " ")} · ${s.kapanma_nedeni}`]);
+  else if (s.son_kontrol) bilgi.push(["Son kontrol", s.son_kontrol.replace("T", " ") + " · hâlâ açık"]);
   for (const [ad, deger] of bilgi) if (deger != null && deger !== "") dl.append(eleman("dt", ad), eleman("dd", deger));
   const parcalar = [eleman("h2", s.alan), dl];
   if (s.ekran_goruntusu) {

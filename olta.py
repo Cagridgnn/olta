@@ -3,6 +3,7 @@ veritabanına yaz ve siteyi ziyaret edip kanıt topla.
 
 Çalıştırma:  uv run olta.py          (şu andan itibaren dinler)
              uv run olta.py 20000    (son 20000 kayıttan başlar, deneme için)
+Kapatıp açınca kaldığı yerden devam eder; aradaki sertifikaları da okur.
 
 Bu dosya yalnızca herkese açık CT kaydını okur. Siteleri ziyaret eden kısım ziyaret.py.
 """
@@ -12,6 +13,7 @@ import http.client
 import multiprocessing
 import os
 import signal
+import sqlite3
 import ssl
 import sys
 import threading
@@ -25,12 +27,16 @@ from benzerlik import ESIK, puanla
 
 # Dinlenen CT kayıtları. Bunlar "tiled" (Static CT) kayıtlar: sertifikalar 256'lık
 # hazır dosyalar ("karo") halinde sunulur, tek istekte 256 sertifika gelir.
-# Biri Let's Encrypt'in, biri Google'ın; sertifika her CA'dan en az iki kayda yazılır.
+# İkisi Let's Encrypt'in, biri Google'ın. Let's Encrypt sertifikaları kendi iki kaydına
+# bölüştürüyor (Aralık 2026 ölçümü: Sycamore ile Willow'un son karolarında adların ancak üçte
+# ikisi ortak), o yüzden ikisini de dinliyoruz. Google'ın ParcelYard kaydı PlumbersArms'ın
+# neredeyse aynısı (%95 ortak), onu dinlemiyoruz.
 # Sertifikalar bitiş tarihine göre kayıtlara dağıtılır; bugün kesilen 90 günlük
 # sertifikalar 2027'nin ilk yarısında biter, o yüzden 2027h1.
 # shortcut: Nisan 2027 civarında yeni sertifikalar 2027h2 kayıtlarına geçer, o zaman adresleri güncelle.
 KAYITLAR = {
     "sycamore": "https://mon.sycamore.ct.letsencrypt.org/2027h1",
+    "willow": "https://mon.willow.ct.letsencrypt.org/2027h1",
     "plumbersarms": "https://storage.googleapis.com/plumbersarms2027h1.prod.certificate.transparency.goog",
 }
 KARO = 256    # bir karodaki sertifika sayısı
@@ -148,11 +154,13 @@ def alan_adlari(yaprak):
 def dinle(ad, kayit_adresi, geri):
     """Tek bir CT kaydını sonsuza kadar okur. Her kayıt kendi iş parçacığında çalışır."""
     son = agac_boyu(kayit_adresi)
-    karo = max(son - geri, 0) // KARO  # sıradaki okunacak karo
     db = kayit.baglan()
+    kalinan = kayit.konum_oku(db, kayit_adresi)
+    # geri verilmediyse kaldığımız yerden; ilk açılışta şu andan başlarız.
+    karo = max(son - geri, 0) // KARO if geri or kalinan is None else kalinan  # sıradaki okunacak karo
     taranan = 0
     havuz = ThreadPoolExecutor(PARALEL)
-    print(f"Dinleniyor: {kayit_adresi}  (başlangıç: {karo * KARO})", flush=True)
+    print(f"Dinleniyor: {kayit_adresi}  (başlangıç: {karo * KARO}, geride: {son - karo * KARO})", flush=True)
 
     while True:
         try:
@@ -162,9 +170,10 @@ def dinle(ad, kayit_adresi, geri):
                 time.sleep(3)
                 son = agac_boyu(kayit_adresi)
                 continue
+            kayit.konum_yaz(db, kayit_adresi, karo)  # buraya kadarki karolar işlendi
             sira = range(karo, min(hazir, karo + PARALEL))
             karolar = list(havuz.map(lambda n: istek(f"{kayit_adresi}/tile/data/{karo_yolu(n)}"), sira))
-        except (OSError, ValueError) as hata:
+        except (OSError, ValueError, sqlite3.Error) as hata:  # veritabanı kilitliyse de bekleyip dene
             print(f"[{ad}: bağlantı sorunu, 5 sn sonra tekrar] {hata}", file=sys.stderr)
             time.sleep(5)
             continue
@@ -209,11 +218,13 @@ def bekci(hedef, sure, kez=None):
 
 
 def main():
+    import takip
     import ziyaret  # playwright yalnızca ziyaret için gerekli; testler onsuz çalışsın
 
     geri = int(sys.argv[1]) if len(sys.argv) > 1 else 0
     # Ziyaretçi ayrı süreçte çalışır: yavaş bir site dinlemeyi durdurmasın, takılırsa bekçi kurtarsın.
     threading.Thread(target=bekci, args=(ziyaret.dongu, NABIZ_SURESI), daemon=True).start()
+    threading.Thread(target=takip.dongu, daemon=True).start()  # kapanma ve Başkanlık listesi
     for ad, kayit_adresi in KAYITLAR.items():
         threading.Thread(target=dinle, args=(ad, kayit_adresi, geri), daemon=True).start()
     while True:  # iş parçacıkları arka planda; ana program Ctrl+C'ye kadar beklesin

@@ -18,6 +18,12 @@ class KuyrukTesti(unittest.TestCase):
         self.db.close()
         self.klasor.cleanup()
 
+    def test_ct_konumu_saklanir(self):
+        self.assertIsNone(kayit.konum_oku(self.db, "https://log"))
+        kayit.konum_yaz(self.db, "https://log", 41)
+        kayit.konum_yaz(self.db, "https://log", 42)
+        self.assertEqual(kayit.konum_oku(self.db, "https://log"), 42)
+
     def eskit(self, alan, saat):
         zaman = (datetime.now() - timedelta(hours=saat)).isoformat(timespec="seconds")
         self.db.execute("UPDATE supheliler SET ziyaret_zamani = ? WHERE alan = ?", (zaman, alan))

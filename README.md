@@ -19,7 +19,11 @@ görüntüsünü alır, sayfayı sınıflandırır ve hepsini canlı bir panelde
 çıkarıldığı anda yakalandı ve 4 saniye sonra ziyaret edildi. Sayfa Garanti BBVA internet
 şubesini taklit edip müşteri numarası ve şifre istiyor; kaynak kodu girilenleri `akbank-state`
 adlı bir Firebase veritabanına gönderiyor, yani aynı kit Akbank'a karşı da hazırlanmış.
-22 Aralık'ta Siber Güvenlik Başkanlığı'na (eski USOM) ihbar edildi.
+22 Aralık'ta Siber Güvenlik Başkanlığı'na (eski USOM) ve Google Safe Browsing'e ihbar edildi.
+23 Aralık'ta önce Cloudflare "Suspected Phishing" uyarısı koydu, aynı gün öğleden sonra alan
+adının IP kaydı silindi ve site kapandı. Kapanmanın bizim ihbarımızdan mı geldiği bilinmiyor.
+Alan adı Başkanlık listesinde 2023'ten beri kayıtlıymış: dolandırıcı kara listedeki bir adrese
+yeni bir kit kurmuş.
 
 ![garantibbva.app oltalama sayfası](docs/garantibbva-oltalama.png)
 
@@ -30,37 +34,73 @@ adlı bir Firebase veritabanına gönderiyor, yani aynı kit Akbank'a karşı da
 Yanlış alarmlardan çıkan dersler, ikisi de koda test olarak girdi:
 
 - `ptt.seguridadtexasltda.com` "oltalama" sayıldı; oysa İspanyolca bir telsiz konsoluydu,
-  PTT burada *push-to-talk* demek. Artık Türkçe işaret olmayan sayfada PTT marka sayılmıyor.
+  PTT burada *push-to-talk* demek. Artık sayfada kargo/gönderi gibi PTT'ye özgü bir kelime
+  yoksa PTT marka sayılmıyor (Türkçe çeviri sunan `chat.ptt.live` yüzünden "Türkçe harf var mı"
+  kontrolü yetmedi).
 - `trendyol-...-kugu-kolye-...pages.dev` birebir bir Trendyol ürün sayfası kopyasıydı ama
   "zararsız" sayıldı: marka adı görünen yazıda değil, meta etiketinde ve iframe içindeydi.
   (Sonradan anlaşıldı ki sevgiliye sürpriz hazırlayan bir şakaymış.) Artık meta etiketleri,
   logo `alt` yazıları ve iframe içerikleri de okunuyor.
 
-Hâlâ açık kalan zayıflık: "marka adı + giriş formu = oltalama" kuralı, markayla meşru iş
-yapan siteleri de yakalıyor. 22 Aralık'taki dört "oltalama" adayının dördü de elle
-bakınca yanlış alarm çıktı: `garantibank.eu` Garanti BBVA International'ın gerçek sitesi,
-`edevlet1.net` e-Devlet logolu bir rehber blogu, `sahibinden.egehanteknoloji.com` bir
-mağazanın kendi paneli ("Sahibinden parolanı burada kullanma" diye uyarıyor),
-`trendyol.evomar.ro` Romanyalı bir satıcının sipariş paneli. Kural bu yüzden
-"oltalama" sınıfını yalnızca elle bakılacak aday listesi olarak görmeli; kesin karar
-için alan adının sahibine (WHOIS, gerçek markanın alan adları listesi) bakmak gerekir.
+- "Marka adı + giriş formu = oltalama" kuralı, markayla meşru iş yapan siteleri de
+  yakalıyordu: 22 Aralık'taki dört adayın dördü de elle bakınca yanlış alarm çıktı.
+  `garantibank.eu` Garanti BBVA International'ın gerçek sitesi, `edevlet1.net` e-Devlet logolu
+  bir rehber blogu (arama kutusu + yazıda "TC Kimlik" form sayılmıştı),
+  `sahibinden.egehanteknoloji.com` bir mağazanın kendi paneli ("Sahibinden parolanı burada
+  kullanma" diye uyarıyor), `trendyol.evomar.ro` Romanyalı bir satıcının sipariş paneli.
+  Artık oltalama için sayfanın kendini marka olarak tanıtması (başlıkta, logoda), kendi alan
+  adını söylememesi ve hassas bilginin form alanının kendisinde istenmesi gerekiyor. Sonuç:
+  1500 sitede "oltalama" sayısı 15'ten 3'e indi (biri sonra elle zararsız işaretlendi),
+  gerçek oltalama (garantibbva.app) hâlâ yakalanıyor. Elle verilen kararlar `python3 siniflandir.py elle <alan> <sınıf> "<neden>"`
+  ile kaydediliyor ve yeniden sınıflandırmada korunuyor.
+
+### Başkanlık listesiyle karşılaştırma
+
+Olta işe yarıyor mu? Siber Güvenlik Başkanlığı'nın zararlı bağlantı listesi herkese açık bir
+API'den okunabiliyor; 9-23 Aralık arasında listeye giren 75 Türk markası taklidini Olta'nın
+kayıtlarıyla karşılaştırdık. Olta bunlardan yalnızca 2'sini görmüştü (ikisini de listeden
+0,4 ve 1,9 saat önce). Kaçırmanın dört nedeni çıktı, hepsi düzeltildi ya da ölçülür hale geldi:
+
+1. **Yeniden başlatınca kaldığı yeri unutuyordu.** Olta her açılışta "şu andan" başlıyordu;
+   kapalı kaldığı saatlerin sertifikaları hiç okunmuyordu. Artık her CT kaydındaki konum
+   veritabanına yazılıyor ve açılışta oradan devam ediliyor.
+2. **Let's Encrypt sertifikaları iki kayda bölüştürüyor.** Sycamore ile Willow'un son
+   karolarındaki adların ancak üçte ikisi ortaktı; artık Willow da dinleniyor. (Google'ın
+   ParcelYard kaydı dinlenen PlumbersArms'ın %95 aynısı, ona gerek yok.)
+3. **Puanlama boşlukları.** `trendyolinc.com`, `paparaborsa.com`, `sahibindenget...` gibi
+   marka adıyla başlayan kelimeler 25 puanda kalıyordu. Marka adıyla başlayan kelime ve
+   listede sık görülen yem kelimeleri (emekli, fırsat, kredi, ilan, sepet...) eklendi. 75
+   adresten eşiği geçen sayısı 49'dan 59'a çıktı. 100 bin gerçek sertifikada yeni yanlış
+   alarm çıkmadı.
+4. **CT'nin göremediği adresler.** `sahibinden-get.mobilservis-35.sbs` gibi adresler
+   `*.mobilservis-35.sbs` joker sertifikası kullanıyor: alt adres sertifikada hiç yazmıyor.
+   `vercel.app`, `netlify.app`, `web.app` sitelerinin hepsi platformun tek ortak sertifikasını
+   kullanıyor. Bunları CT ile yakalamanın yolu yok. Bu yüzden `takip.py` Başkanlık listesini
+   saatte bir okuyup Türk markası geçen yeni adresleri kuyruğa ekliyor. Olta'nın zaten
+   yakaladığı adreslere de listeye giriş zamanını yazıyor; panel "Olta X saat önce yakaladı"
+   diye gösteriyor.
+
+Hâlâ yakalanamayanlar: "garanti" kendi başına yaygın bir kelime (garantili, garanti servisi),
+o yüzden `bireyselgarantifirsatlari.ph` gibi adlar puan almıyor.
 
 ## Nasıl çalışır
 
 ```
 CT kaydı ──> olta.py ──> benzerlik.py ──> olta.db ──> ziyaret.py ──> siniflandir.py
 (Sycamore,       dinle       puanla         kuyruk       ekran görüntüsü    sınıf ver
-Plumbersarms)                                 │
+Willow,                                       │ ▲
+Plumbersarms)                                 │ └── takip.py: Başkanlık listesi, kapanma takibi
                                               └──> panel.py ──> tarayıcı
 ```
 
 | Dosya | İşi |
 |---|---|
-| `olta.py` | İki CT kaydını 256'lık karolar halinde okur, sertifikadan alan adlarını çıkarır |
+| `olta.py` | Üç CT kaydını 256'lık karolar halinde okur, sertifikadan alan adlarını çıkarır; kaldığı yeri hatırlar |
 | `benzerlik.py` | Alan adına 0-100 puan verir: harf değiştirme, yem kelimesi, yanlış yazım |
 | `kayit.py` | SQLite tablosu; hem kayıt hem ziyaret kuyruğu, açılmayan siteyi 1 saat sonra tekrar dener |
 | `ziyaret.py` | Siteyi temiz bir tarayıcı oturumunda açar, ekran görüntüsü ve HTML'i saklar |
 | `siniflandir.py` | Sayfayı kurallarla sınıflandırır: oltalama, park, gerçek site, zararsız... |
+| `takip.py` | Oltalama sitelerinin ne zaman kapandığını izler, Başkanlık listesini okur |
 | `panel.py`, `panel.html` | Filtrelenebilen canlı panel |
 
 ## Çalıştırma
@@ -80,7 +120,12 @@ Sunucuya kurulum: [kurulum/KURULUM.md](kurulum/KURULUM.md).
 
 - Yalnızca herkese açık kayıtları okur ve siteleri sıradan bir ziyaretçi gibi açar.
   Hiçbir şeye tıklamaz, form doldurmaz, giriş denemez, dosya indirmez.
-- İki CT kaydını dinler (Let's Encrypt Sycamore, Google Plumbersarms); bütün sertifikaları görmez.
+- Üç CT kaydını dinler (Let's Encrypt Sycamore ve Willow, Google Plumbersarms); bütün
+  sertifikaları görmez. Joker sertifikalı alt adresleri ve ortak sertifikalı platformları
+  (vercel.app, netlify.app) CT'den göremez; bunlar için Başkanlık listesine dayanır.
+- Bilgisayar uyurken okuma durur; uyanınca geride kalanı okur, yani yakalama gecikir ama
+  kaybolmaz.
+- Kapanma takibi DNS'i Google'a sorar (okul/yurt ağları engelli sitelere sahte IP veriyor).
 - Sınıflandırma kural tabanlıdır ve yalnızca HTML'e bakar; logo benzerliğini görmez.
 - "Oltalama" etiketi bir tahmindir, kesin hüküm değildir. Bir siteyi bildirmeden önce
   ekran görüntüsüne insan gözüyle bakılmalıdır.

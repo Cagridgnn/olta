@@ -36,6 +36,21 @@ TELSIZ = """<html><head><title>PTT Movilidad · Central</title></head><body><h1>
 GIZLI_MARKA = """<html><head><meta property="og:site_name" content="Trendyol"></head><body>
 <img src="logo.svg" alt="trendyol"><h1>Kadın Kolye</h1><p>Sepette 1.581 TL</p></body></html>"""
 
+# 22 Aralık 2026 yanlış alarmları: markayla iş yapan meşru paneller ve bir blog.
+SATICI_PANELI = """<html><head><title>Login - Trendyol Manager</title></head><body>
+<h1>Trendyol Manager</h1><p>evomar.ro - Gestionare comenzi</p>
+<form><input name="email"><input type="password" name="parola"></form></body></html>"""
+
+MAGAZA_PANELI = """<html><head><title>İlan takibi · Egeupp</title></head><body><h1>Egeupp'a giriş yap</h1>
+<form><input name="kullanici"><input type="password"></form>
+<p>Sahibinden parolanı burada kullanma.</p></body></html>"""
+
+REHBER_BLOGU = """<html><head><title>edevlet.net - Rehber</title></head><body><h1>e-Devlet Rehberi</h1>
+<form><input name="s" placeholder="Ara"></form><p>TC Kimlik sorgulama nasıl yapılır?</p></body></html>"""
+
+CEVIRI_SOHBETI = """<html><head><title>PTT Chat</title></head><body><h1>PTT Chat</h1>
+<p>Gerçek zamanlı çeviri</p><form><input type="password" name="password"></form></body></html>"""
+
 
 class SiniflandirTesti(unittest.TestCase):
     def sinif(self, marka, html, son_url="https://ornek.com/", hata=None):
@@ -61,6 +76,20 @@ class SiniflandirTesti(unittest.TestCase):
 
     def test_meta_ve_resimdeki_marka(self):
         self.assertEqual(self.sinif("Trendyol", GIZLI_MARKA), "marka_taklidi")
+
+    def test_markayla_is_yapan_paneller_oltalama_degil(self):
+        self.assertEqual(self.sinif("Trendyol", SATICI_PANELI, "https://trendyol.evomar.ro/login"), "giris_formu")
+        self.assertEqual(self.sinif("Sahibinden", MAGAZA_PANELI, "https://sahibinden.egehanteknoloji.com/"), "giris_formu")
+        self.assertEqual(self.sinif("PTT", CEVIRI_SOHBETI, "https://chat.ptt.live/"), "giris_formu")
+
+    def test_arama_kutusu_form_sayilmaz(self):
+        self.assertEqual(self.sinif("e-Devlet", REHBER_BLOGU, "https://edevlet1.net/"), "marka_taklidi")
+
+    def test_kendi_adi(self):
+        from siniflandir import kendi_adi
+        self.assertEqual(kendi_adi("trendyol.evomar.ro"), "evomar")
+        self.assertEqual(kendi_adi("x.garantihan.com.tr"), "garantihan")
+        self.assertEqual(kendi_adi("trendyol-kolye.pages.dev"), "trendyol-kolye")
 
     def test_gercek_siteye_yonlendirme(self):
         # Gerçek sitede giriş formu olması oltalama değildir.

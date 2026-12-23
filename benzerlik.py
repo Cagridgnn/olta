@@ -13,7 +13,7 @@ MARKALAR = {
     "e-Devlet": (["edevlet", "turkiyegov"], ["turkiye.gov.tr"]),
     "PTT": (["ptt", "pttkargo", "pttavm", "pttbank"], ["ptt.gov.tr", "pttavm.com"]),
     "Ziraat": (["ziraat", "ziraatbank"], ["ziraatbank.com.tr"]),
-    "Garanti": (["garantibbva", "garantibank"], ["garantibbva.com.tr"]),
+    "Garanti": (["garantibbva", "garantibank"], ["garantibbva.com.tr", "garantibank.eu"]),
     "İş Bankası": (["isbank", "isbankasi"], ["isbank.com.tr"]),
     "Akbank": (["akbank"], ["akbank.com"]),
     "Yapı Kredi": (["yapikredi"], ["yapikredi.com.tr"]),
@@ -34,10 +34,13 @@ YEM = {
     "giris", "login", "sifre", "dogrulama", "onay", "odeme", "basvuru", "destek",
     "online", "sube", "mobil", "guvenlik", "takip", "teslimat", "iade", "kampanya",
     "hediye", "bonus", "hesap", "kart", "aidat", "borc", "sorgu", "sorgulama",
+    # Siber Güvenlik Başkanlığı listesinde (Aralık 2026) sık görülenler:
+    "emekli", "firsat", "firsatlari", "promosyon", "kredi", "ilan", "sepet", "siparis",
+    "get", "param", "guvende", "guvenli",
 }
 
-# Markaya 1 harf uzak ama kendi başına yaygın olan kelimeler; yazım hatası saymayız.
-YAYGIN = {"ibank", "ebank"}
+# Markaya benzeyen ya da marka adıyla başlayan ama kendi başına yaygın olan kelimeler.
+YAYGIN = {"ibank", "ebank", "paparazzi"}
 
 # Başka bir harfin yerine geçebilen karakterler: rakamlar, Türkçe harfler, Kiril ikizleri.
 HOMOGLIF = str.maketrans({
@@ -91,6 +94,10 @@ def parca_puani(parca):
                     sonuc = (80, marka, f"marka + yem kelimesi ({artik})")
                 elif len(artik) <= sinir:  # trendyoll: fazladan tek harf de yazım hatasıdır
                     sonuc = (60, marka, f"yanlış yazım ({parca} ~ {k})")
+                elif len(k) >= 6 and sade.startswith(k) and sade not in YAYGIN:
+                    # trendyolinc, paparaborsa, akbanknextintpre: hepsi listede oltalama çıktı.
+                    # Sonda saymayız: axisbank, thisbank "isbank" ile biter.
+                    sonuc = (ESIK, marka, f"kelime marka adıyla başlıyor ({parca})")
                 else:
                     sonuc = (25, marka, "başka kelimenin içinde")
             elif sade not in YAYGIN and abs(len(sade) - len(k)) <= sinir and mesafe(sade, k) <= sinir:
@@ -123,8 +130,9 @@ def puanla(alan):
     en_iyi = None
     for parca in kelimeler + birlesikler:
         sonuc = parca_puani(parca)
-        # Birleştirilmiş parçada yazım hatası aramayız: turkiye+com, turkiyegov'a benzer çıkıyor.
-        if sonuc and parca in birlesikler and sonuc[2].startswith("yanlış yazım"):
+        # Birleştirilmiş parçada yazım hatası ya da baş eşleşmesi aramayız: turkiye+com turkiyegov'a,
+        # paparazzi+pro "papara ile başlayan kelime"ye benzer çıkıyor.
+        if sonuc and parca in birlesikler and sonuc[2].startswith(("yanlış yazım", "kelime marka")):
             continue
         if sonuc and (en_iyi is None or sonuc[0] > en_iyi[0]):
             en_iyi = sonuc

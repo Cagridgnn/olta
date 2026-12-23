@@ -16,6 +16,10 @@ YAKALANMALI = [
     "pttkargotakip.com",          # bitişik yem kelimesi
     "ptt-web.com",                # kısa marka tek başına
     "oauth.trenyol.com",          # canlı akıştan: eksik harf
+    "trendyolinc.com",            # Başkanlık listesinden: marka adıyla başlayan kelime
+    "paparaborsa.com",
+    "sahibindenget.ilanislemleri.com",  # marka + yeni yem kelimesi (get)
+    "garantibbva-kredi.cloud",
 ]
 
 YAKALANMAMALI = [
@@ -29,6 +33,8 @@ YAKALANMAMALI = [
     "azadkargo.az",
     "ibank.server24x24.com",      # ibank yaygın bir kelime, isbank yazım hatası değil
     "trendy-terra-trends.chatgpt.site",
+    "axisbank.co.in",             # isbank ile biter ama başlamaz
+    "garantibank.eu",             # Garanti BBVA International'ın gerçek sitesi
 ]
 
 

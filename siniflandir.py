@@ -3,6 +3,8 @@
 Kurallar bilerek basit ve okunur: her sınıfın nedeni tek cümleyle söylenebilmeli.
 
 Veritabanındaki bütün kayıtları yeniden sınıflandırmak için:  python3 siniflandir.py
+Elle karar vermek için:  python3 siniflandir.py elle <alan> <sınıf> "<neden>"
+(Elle verilen kararlar yeniden sınıflandırmada korunur.)
 """
 
 import re
@@ -19,15 +21,19 @@ PARK_IZLERI = [
     "parklogic", "sedoparking", "parkingcrew", "bodis.com", "domain is for sale",
     "buy this domain", "this domain is parked", "bu alan adı satılık", "afternic",
 ]
-# Bir form alanının adında ya da çevresindeki yazıda geçerse "hassas bilgi istiyor" sayarız.
+# Bir form alanının adında, ipucunda ya da etiketinde geçerse "hassas bilgi istiyor" sayarız.
 HASSAS = re.compile(
     r"sifre|parola|password|tc ?kimlik|tckn|kimlik no|kart ?no|kart numara|cvv|cvc|"
     r"son kullanma|musteri no|iban"
 )
 META_ADLARI = {"og:site_name", "og:title", "application-name", "description", "og:description"}
-# "PTT" başka dillerde de geçer (push-to-talk). Türkçe sayfa işareti yoksa PTT'yi marka saymayız.
-# shortcut: Türkçe harf ya da lang="tr" arar; Türkçe harfsiz bir PTT taklidi gelirse kelime listesine geçilmeli.
-TURKCE_IZ = re.compile(r'[ğşıçüö]|lang="tr')
+# "PTT" başka dillerde de geçer (push-to-talk; Türkçe çeviri sunan sohbet uygulamaları bile var).
+# PTT'yi ancak sayfada kargo/gönderi gibi PTT'ye özgü bir kelime de geçiyorsa marka sayarız.
+PTT_IZ = re.compile(r"\b(kargo|gonderi|teslimat|pttavm|pttbank)")
+# Sayfanın kendini tanıttığı yerler: başlık, büyük başlıklar (meta ve logo yazısı ayrıca eklenir).
+KIMLIK_ETIKETLERI = {"title", "h1", "h2", "h3"}
+# Bu platformlarda sitenin kendi adı, platformun adı değil bir önceki etikettir (x.pages.dev -> x).
+PLATFORMLAR = ("pages.dev", "vercel.app", "netlify.app", "web.app", "firebaseapp.com", "github.io")
 
 
 def duzlestir(metin):
@@ -36,13 +42,16 @@ def duzlestir(metin):
 
 
 class Sayfa(HTMLParser):
-    """HTML'den iki şey toplar: görünen yazı ve form alanları."""
+    """HTML'den üç şey toplar: görünen yazı, sayfanın kendini tanıttığı yazı ve form alanları."""
 
     def __init__(self):
         super().__init__()
         self.yazi = []
+        self.kimlik = []
         self.alanlar = []
         self.gizli = 0  # script/style içindeyken yazıyı sayma
+        self.kimlikte = 0  # title/h1-h3 içinde
+        self.etikette = 0  # <label> içinde: yazısı form alanının açıklamasıdır
 
     def handle_starttag(self, etiket, ozellikler):
         o = dict(ozellikler)
@@ -50,18 +59,33 @@ class Sayfa(HTMLParser):
             self.gizli += 1
         elif etiket == "meta" and (o.get("property") or o.get("name") or "") in META_ADLARI:
             self.yazi.append(o.get("content") or "")  # marka adı görünen yazıda değil burada olabilir
+            self.kimlik.append(o.get("content") or "")
         elif etiket == "img":
             self.yazi.append(o.get("alt") or "")  # logo resmi
+            self.kimlik.append(o.get("alt") or "")
         elif etiket == "input":
-            self.alanlar.append(" ".join(o.get(k) or "" for k in ("type", "name", "id", "placeholder")))
+            self.alanlar.append(" ".join(o.get(k) or "" for k in ("type", "name", "id", "placeholder", "aria-label")))
+        elif etiket in KIMLIK_ETIKETLERI:
+            self.kimlikte += 1
+        elif etiket == "label":
+            self.etikette += 1
 
     def handle_endtag(self, etiket):
         if etiket in ("script", "style") and self.gizli:
             self.gizli -= 1
+        elif etiket in KIMLIK_ETIKETLERI and self.kimlikte:
+            self.kimlikte -= 1
+        elif etiket == "label" and self.etikette:
+            self.etikette -= 1
 
     def handle_data(self, veri):
-        if not self.gizli:
-            self.yazi.append(veri)
+        if self.gizli:
+            return
+        self.yazi.append(veri)
+        if self.kimlikte:
+            self.kimlik.append(veri)
+        if self.etikette:
+            self.alanlar.append(veri)
 
 
 def marka_geciyor(marka, yazi):
@@ -71,6 +95,27 @@ def marka_geciyor(marka, yazi):
         if re.search(rf"\b{re.escape(terim)}\b", yazi):  # \b: 'ptt' 'chatgptteam' içinde sayılmasın
             return True
     return False
+
+
+def kendi_adi(sunucu):
+    """Sitenin kendi adı: trendyol.evomar.ro -> evomar, x.com.tr -> x, proje.pages.dev -> proje."""
+    etiketler = sunucu.split(".")
+    for p in PLATFORMLAR:
+        if sunucu.endswith("." + p):
+            return etiketler[-p.count(".") - 2]
+    # shortcut: com.tr gibi iki parçalı uzantıları kaba kuralla tanır; tam liste gerekirse Public Suffix List.
+    if len(etiketler) >= 3 and len(etiketler[-1]) == 2 and etiketler[-2] in ("com", "net", "org", "gov", "edu", "co", "gen", "web"):
+        return etiketler[-3]
+    return etiketler[-2] if len(etiketler) >= 2 else sunucu
+
+
+def kendini_tanitiyor(marka, sunucu, yazi):
+    """Sayfa kendi alan adını (marka kelimesi içermeyen kısmını) söylüyor mu? Oltalama sayfası
+    markanın kılığına girer, kendi adresini söylemez; markayla iş yapan meşru panel söyler."""
+    ad = duzlestir(kendi_adi(sunucu))
+    if len(ad) < 4 or any(k in ad for k in MARKALAR[marka][0]):
+        return None  # ad markanın kendisi ya da çok kısa (yanlış eşleşir)
+    return ad if re.search(rf"\b{re.escape(ad)}\b", yazi) else None
 
 
 def siniflandir(marka, son_url, html, hata=None):
@@ -93,13 +138,20 @@ def siniflandir(marka, son_url, html, hata=None):
     sayfa = Sayfa()
     sayfa.feed(html)
     yazi = duzlestir(" ".join(sayfa.yazi))
+    kimlik = duzlestir(" ".join(sayfa.kimlik))
     alanlar = duzlestir(" ".join(sayfa.alanlar))
-    marka_var = marka_geciyor(marka, yazi) and (marka != "PTT" or bool(TURKCE_IZ.search(ham)))
-    # Şifre kutusu ya da adı/etiketi hassas bilgi çağrıştıran bir form alanı
-    form_var = bool(sayfa.alanlar) and bool(HASSAS.search(alanlar) or HASSAS.search(yazi))
+    marka_var = marka_geciyor(marka, yazi) and (marka != "PTT" or bool(PTT_IZ.search(yazi)))
+    # Şifre kutusu ya da adı/ipucu/etiketi hassas bilgi çağrıştıran bir form alanı.
+    # Sayfanın geri kalanına bakmayız: "TC kimlik" geçen bir yazı + arama kutusu form sayılmasın.
+    form_var = bool(HASSAS.search(alanlar))
 
     if marka_var and form_var:
-        return "oltalama", "sayfada marka adı var ve hassas bilgi isteyen form var"
+        if not marka_geciyor(marka, kimlik):
+            return "giris_formu", "form ve marka adı var ama sayfa başlığı kendini marka olarak tanıtmıyor"
+        ad = kendini_tanitiyor(marka, urlsplit(son_url).hostname or "", yazi)
+        if ad:
+            return "giris_formu", f"form ve marka adı var ama sayfa kendi adını söylüyor ({ad})"
+        return "oltalama", "sayfa kendini marka olarak tanıtıyor ve hassas bilgi isteyen form var"
     if marka_var:
         return "marka_taklidi", "sayfada marka adı geçiyor ama bilgi isteyen form yok"
     if form_var:
@@ -109,9 +161,21 @@ def siniflandir(marka, son_url, html, hata=None):
     return "zararsiz", "marka adı da bilgi isteyen form da yok"
 
 
+ELLE = "elle incelendi: "
+
+
 if __name__ == "__main__":
+    import sys
+
     db = kayit.baglan()
-    for satir in db.execute("SELECT * FROM supheliler WHERE ziyaret_zamani IS NOT NULL").fetchall():
+    if sys.argv[1:2] == ["elle"]:
+        _, _, alan, sinif, neden = sys.argv
+        n = db.execute("UPDATE supheliler SET sinif = ?, gerekce = ? WHERE alan = ?", (sinif, ELLE + neden, alan)).rowcount
+        db.commit()
+        sys.exit(print(f"{alan} -> {sinif}") if n else f"{alan} veritabanında yok")
+    for satir in db.execute(
+        "SELECT * FROM supheliler WHERE ziyaret_zamani IS NOT NULL AND coalesce(gerekce, '') NOT LIKE ?", (ELLE + "%",)
+    ).fetchall():
         html = Path(satir["html"]).read_text(encoding="utf-8") if satir["html"] else ""
         sinif, gerekce = siniflandir(satir["marka"], satir["son_url"] or "", html, satir["hata"])
         db.execute("UPDATE supheliler SET sinif = ?, gerekce = ? WHERE alan = ?", (sinif, gerekce, satir["alan"]))
