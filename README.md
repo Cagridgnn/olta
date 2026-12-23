@@ -36,6 +36,15 @@ Yanlış alarmlardan çıkan dersler, ikisi de koda test olarak girdi:
   (Sonradan anlaşıldı ki sevgiliye sürpriz hazırlayan bir şakaymış.) Artık meta etiketleri,
   logo `alt` yazıları ve iframe içerikleri de okunuyor.
 
+Hâlâ açık kalan zayıflık: "marka adı + giriş formu = oltalama" kuralı, markayla meşru iş
+yapan siteleri de yakalıyor. 22 Aralık'taki dört "oltalama" adayının dördü de elle
+bakınca yanlış alarm çıktı: `garantibank.eu` Garanti BBVA International'ın gerçek sitesi,
+`edevlet1.net` e-Devlet logolu bir rehber blogu, `sahibinden.egehanteknoloji.com` bir
+mağazanın kendi paneli ("Sahibinden parolanı burada kullanma" diye uyarıyor),
+`trendyol.evomar.ro` Romanyalı bir satıcının sipariş paneli. Kural bu yüzden
+"oltalama" sınıfını yalnızca elle bakılacak aday listesi olarak görmeli; kesin karar
+için alan adının sahibine (WHOIS, gerçek markanın alan adları listesi) bakmak gerekir.
+
 ## Nasıl çalışır
 
 ```
