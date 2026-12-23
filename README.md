@@ -22,8 +22,9 @@ adlı bir Firebase veritabanına gönderiyor, yani aynı kit Akbank'a karşı da
 22 Aralık'ta Siber Güvenlik Başkanlığı'na (eski USOM) ve Google Safe Browsing'e ihbar edildi.
 23 Aralık'ta önce Cloudflare "Suspected Phishing" uyarısı koydu, aynı gün öğleden sonra alan
 adının IP kaydı silindi ve site kapandı. Kapanmanın bizim ihbarımızdan mı geldiği bilinmiyor.
-Alan adı Başkanlık listesinde 2023'ten beri kayıtlıymış: dolandırıcı kara listedeki bir adrese
-yeni bir kit kurmuş.
+Alan adı 19 Aralık'ta Cloudflare üzerinden kaydedilmiş; ertesi sabah kit kuruldu, Olta
+sertifikayı görüp 4 saniye sonra ziyaret etti. Aynı ad Başkanlık listesinde 2023'ten beri var:
+büyük ihtimalle daha önce de oltalamada kullanılmış, süresi dolunca yeniden alınmış.
 
 ![garantibbva.app oltalama sayfası](docs/garantibbva-oltalama.png)
 
@@ -83,6 +84,18 @@ kayıtlarıyla karşılaştırdık. Olta bunlardan yalnızca 2'sini görmüştü
 Hâlâ yakalanamayanlar: "garanti" kendi başına yaygın bir kelime (garantili, garanti servisi),
 o yüzden `bireyselgarantifirsatlari.ph` gibi adlar puan almıyor.
 
+### Ölçüp eklenenler ve ölçüp eklenmeyenler
+
+- **Marka listesi** Başkanlık listesinde son 30 günde sık görülenlere göre genişletildi: QNB,
+  Enpara, DenizBank, TEB, ING, Fibabanka, Vakıf Katılım, A101, MHRS, e-Nabız, HGS, Dolap,
+  Yemeksepeti, n11. Her ekleme 100 bin gerçek sertifikada denendi; gürültü yapanlar ayıklandı
+  (`hgs.com` başka bir şirket, "dolar" dolap'a bir harf uzak, "lego" letgo'ya; Letgo çıkarıldı).
+- **Boş ve park sayfalarına bir gün sonra bir kez daha bakılıyor:** sertifika çoğu zaman kit
+  kurulmadan alınıyor.
+- **Mobil ziyaret eklenmedi.** Türk oltalama kitlerinin SMS ile yayıldığı, masaüstüne boş sayfa
+  gösterdiği düşünülebilir. 60 "boş/zararsız" siteyi iPhone gibi yeniden açtık; hiçbiri farklı
+  içerik göstermedi. Veri desteklemediği için eklemedik.
+
 ## Nasıl çalışır
 
 ```
@@ -101,6 +114,8 @@ Plumbersarms)                                 │ └── takip.py: Başkanlı
 | `ziyaret.py` | Siteyi temiz bir tarayıcı oturumunda açar, ekran görüntüsü ve HTML'i saklar |
 | `siniflandir.py` | Sayfayı kurallarla sınıflandırır: oltalama, park, gerçek site, zararsız... |
 | `takip.py` | Oltalama sitelerinin ne zaman kapandığını izler, Başkanlık listesini okur |
+| `rapor.py` | İhbara hazır rapor: barındıran ağ, kayıt firması ve kötüye kullanım adresleri (RDAP) |
+| `bildirim.py` | Oltalama yakalanınca ya da site kapanınca Mac bildirimi |
 | `panel.py`, `panel.html` | Filtrelenebilen canlı panel |
 
 ## Çalıştırma
@@ -112,6 +127,8 @@ uv sync
 uv run olta.py        # dinleyici ve ziyaretçi
 python3 panel.py      # ayrı terminalde; http://localhost:8000
 python3 -m unittest   # testler
+uv run rapor.py alan.com                                   # ihbar raporu, kanit/ içine
+uv run siniflandir.py elle alan.com zararsiz "neden"       # elle karar
 ```
 
 Sunucuya kurulum: [kurulum/KURULUM.md](kurulum/KURULUM.md).
@@ -126,6 +143,10 @@ Sunucuya kurulum: [kurulum/KURULUM.md](kurulum/KURULUM.md).
 - Bilgisayar uyurken okuma durur; uyanınca geride kalanı okur, yani yakalama gecikir ama
   kaybolmaz.
 - Kapanma takibi DNS'i Google'a sorar (okul/yurt ağları engelli sitelere sahte IP veriyor).
+- Ziyaretler kendi IP adresinden yapılır; dolandırıcı ziyaretçinin IP'sini görür. Her ziyaret
+  çerezsiz, ayrı bir tarayıcı oturumunda, indirmeler kapalı yapılır; kaydedilen HTML panelde
+  hiç açılmaz, yalnızca ekran görüntüsü gösterilir. Daha temkinli kurulum için ziyaretçi ayrı
+  bir makinede ya da VPN arkasında çalıştırılmalı.
 - Sınıflandırma kural tabanlıdır ve yalnızca HTML'e bakar; logo benzerliğini görmez.
 - "Oltalama" etiketi bir tahmindir, kesin hüküm değildir. Bir siteyi bildirmeden önce
   ekran görüntüsüne insan gözüyle bakılmalıdır.

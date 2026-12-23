@@ -23,6 +23,7 @@ from urllib.parse import quote, urlsplit
 from urllib.request import Request, urlopen
 
 import kayit
+from bildirim import bildir
 from benzerlik import MARKALAR, puanla
 from olta import TLS
 
@@ -84,6 +85,7 @@ def kapananlari_bul(db):
         db.commit()
         if neden:
             print(f"{datetime.now():%H:%M:%S}  KAPANDI  {satir['alan']}  [{neden}]", flush=True)
+            bildir("Olta: oltalama sitesi kapandı", f"{satir['alan']}: {neden}")
 
 
 def liste_adi(model):

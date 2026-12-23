@@ -20,6 +20,11 @@ YAKALANMALI = [
     "paparaborsa.com",
     "sahibindenget.ilanislemleri.com",  # marka + yeni yem kelimesi (get)
     "garantibbva-kredi.cloud",
+    "mhrsrndvum.lol",             # kısa ama ayırt edici markalar (Başkanlık listesinden)
+    "a101asd2.com",
+    "hgsbakieyuklem.web.app",
+    "cepdeteb-emekliye.my-homeip.de",
+    "qnb-kart-basvurulari.vercel.app",
 ]
 
 YAKALANMAMALI = [
@@ -35,6 +40,9 @@ YAKALANMAMALI = [
     "trendy-terra-trends.chatgpt.site",
     "axisbank.co.in",             # isbank ile biter ama başlamaz
     "garantibank.eu",             # Garanti BBVA International'ın gerçek sitesi
+    "support.ohm.hgs.com",        # hgs.com HGS değil, başka bir şirket
+    "dolar.live",                 # dolar, dolap'a 1 harf uzak ama yaygın kelime
+    "lego188.pages.dev",
 ]
 
 

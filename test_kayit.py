@@ -18,6 +18,19 @@ class KuyrukTesti(unittest.TestCase):
         self.db.close()
         self.klasor.cleanup()
 
+    def test_bos_sayfaya_bir_gun_sonra_bir_kez_daha_bakilir(self):
+        kayit.ekle(self.db, "bos.com", 80, "Akbank", "x")
+        kayit.ziyarete_basla(self.db, "bos.com")
+        kayit.ziyaret_yaz(self.db, "bos.com", {"sinif": "bos"})
+        self.eskit("bos.com", 2)
+        self.assertIsNone(kayit.siradaki(self.db))  # bir gün geçmedi
+        self.eskit("bos.com", 25)
+        self.assertEqual(kayit.siradaki(self.db)["alan"], "bos.com")
+        kayit.ziyarete_basla(self.db, "bos.com")
+        kayit.ziyaret_yaz(self.db, "bos.com", {"sinif": "bos"})
+        self.eskit("bos.com", 50)
+        self.assertIsNone(kayit.siradaki(self.db))  # ikinci kez de boşsa bırakırız
+
     def test_ct_konumu_saklanir(self):
         self.assertIsNone(kayit.konum_oku(self.db, "https://log"))
         kayit.konum_yaz(self.db, "https://log", 41)

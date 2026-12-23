@@ -97,16 +97,21 @@ def marka_geciyor(marka, yazi):
     return False
 
 
-def kendi_adi(sunucu):
-    """Sitenin kendi adı: trendyol.evomar.ro -> evomar, x.com.tr -> x, proje.pages.dev -> proje."""
+def kayitli_ad(sunucu):
+    """Satın alınan alan adı: ptt.lopiy.com -> lopiy.com, x.garantihan.com.tr -> garantihan.com.tr."""
     etiketler = sunucu.split(".")
-    for p in PLATFORMLAR:
-        if sunucu.endswith("." + p):
-            return etiketler[-p.count(".") - 2]
     # shortcut: com.tr gibi iki parçalı uzantıları kaba kuralla tanır; tam liste gerekirse Public Suffix List.
     if len(etiketler) >= 3 and len(etiketler[-1]) == 2 and etiketler[-2] in ("com", "net", "org", "gov", "edu", "co", "gen", "web"):
-        return etiketler[-3]
-    return etiketler[-2] if len(etiketler) >= 2 else sunucu
+        return ".".join(etiketler[-3:])
+    return ".".join(etiketler[-2:])
+
+
+def kendi_adi(sunucu):
+    """Sitenin kendi adı: trendyol.evomar.ro -> evomar, x.com.tr -> x, proje.pages.dev -> proje."""
+    for p in PLATFORMLAR:
+        if sunucu.endswith("." + p):
+            return sunucu.split(".")[-p.count(".") - 2]
+    return kayitli_ad(sunucu).split(".")[0]
 
 
 def kendini_tanitiyor(marka, sunucu, yazi):

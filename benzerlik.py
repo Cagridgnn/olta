@@ -27,7 +27,27 @@ MARKALAR = {
     "Hepsiburada": (["hepsiburada"], ["hepsiburada.com"]),
     "Sahibinden": (["sahibinden"], ["sahibinden.com"]),
     "Turkcell": (["turkcell"], ["turkcell.com.tr"]),
+    # Aralık 2026: Siber Güvenlik Başkanlığı listesinde son 30 günde sık görülenler.
+    "QNB": (["qnb", "qnbfinansbank"], ["qnb.com.tr"]),
+    "Enpara": (["enpara"], ["enpara.com"]),
+    "DenizBank": (["denizbank"], ["denizbank.com"]),
+    "TEB": (["cepteteb", "tebbank"], ["teb.com.tr", "cepteteb.com.tr"]),
+    "ING": (["ingbank"], ["ing.com.tr"]),
+    "Fibabanka": (["fibabanka"], ["fibabanka.com.tr"]),
+    "Vakıf Katılım": (["vakifkatilim"], ["vakifkatilim.com.tr"]),
+    "A101": (["a101"], ["a101.com.tr"]),
+    "MHRS": (["mhrs"], ["mhrs.gov.tr"]),
+    "e-Nabız": (["enabiz"], ["enabiz.gov.tr"]),
+    # "hgs" tek başına olmaz: hgs.com büyük bir şirket. Oltalama adları bakiye/ödeme diye gelir.
+    "HGS": (["hgsbakiye", "hgsbakiyeyukle", "hgsodeme", "hgsceza"], []),
+    "Dolap": (["dolap"], ["dolap.com"]),
+    "Yemeksepeti": (["yemeksepeti"], ["yemeksepeti.com"]),
+    "n11": (["n11"], ["n11.com"]),
 }
+
+# Kısa ama başka kelimelerde neredeyse hiç geçmeyen markalar: kelimenin başındaysa sayarız
+# (mhrsrandevu, a101kampanya). ptt, teb, bim, n11 gibi kısalar başka adlarda çok geçer.
+AYIRT_EDICI = {"mhrs", "a101", "qnb"}
 
 # Oltalama adlarında markanın yanına sık eklenen kelimeler.
 YEM = {
@@ -40,7 +60,7 @@ YEM = {
 }
 
 # Markaya benzeyen ya da marka adıyla başlayan ama kendi başına yaygın olan kelimeler.
-YAYGIN = {"ibank", "ebank", "paparazzi"}
+YAYGIN = {"ibank", "ebank", "paparazzi", "olap", "enpar", "dolar"}
 
 # Başka bir harfin yerine geçebilen karakterler: rakamlar, Türkçe harfler, Kiril ikizleri.
 HOMOGLIF = str.maketrans({
@@ -86,6 +106,8 @@ def parca_puani(parca):
                 sonuc = (60, marka, "marka adı geçiyor")
             elif k in sadeler:
                 sonuc = (90, marka, f"harf değiştirme ({parca} = {k})")
+            elif k in AYIRT_EDICI and parca.startswith(k):  # a101, n11 rakamlı: sadeleştirmeden bak
+                sonuc = (ESIK, marka, f"kelime marka adıyla başlıyor ({parca})")
             elif len(k) < 5:
                 continue  # kısa kelimede (ptt) gevşek karşılaştırma çok yanlış alarm verir
             elif k in sade:

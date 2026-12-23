@@ -14,6 +14,7 @@ from pathlib import Path
 from playwright.sync_api import Error, sync_playwright
 
 import kayit
+from bildirim import bildir
 from siniflandir import siniflandir
 
 KLASOR = Path("kanit")
@@ -100,6 +101,8 @@ def ziyaret_sirasi(db, tarayici):
     )
     kayit.ziyaret_yaz(db, satir["alan"], sonuc)
     print(f"          {sonuc['sinif'].upper()}: {satir['alan']}  [{sonuc['gerekce']}]", flush=True)
+    if sonuc["sinif"] == "oltalama":
+        bildir("Olta: oltalama yakalandı", f"{satir['alan']} ({satir['marka']})")
 
 
 if __name__ == "__main__":

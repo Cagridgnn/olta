@@ -24,5 +24,21 @@ class TakipTesti(unittest.TestCase):
         self.assertIsNone(liste_adi({"url": "82.29.53.133"}))
 
 
+class RaporTesti(unittest.TestCase):
+    def test_rdap_ozeti(self):
+        from rapor import ozet
+        veri = {  # rdap.org'un garantibbva.app için döndürdüğünün kısaltılmışı
+            "events": [{"eventAction": "registration", "eventDate": "2026-12-19T10:00:00Z"}],
+            "entities": [{
+                "roles": ["registrar"],
+                "vcardArray": ["vcard", [["fn", {}, "text", "CloudFlare, Inc."]]],
+                "entities": [{"roles": ["abuse"],
+                              "vcardArray": ["vcard", [["email", {}, "text", "registrar-abuse@cloudflare.com"]]]}],
+            }],
+        }
+        self.assertEqual(ozet(veri), ("CloudFlare, Inc.", "registrar-abuse@cloudflare.com", "2026-12-19"))
+        self.assertEqual(ozet({}), (None, None, None))
+
+
 if __name__ == "__main__":
     unittest.main()

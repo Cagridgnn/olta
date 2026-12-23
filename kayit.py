@@ -11,6 +11,9 @@ DOSYA = "olta.db"
 # Sertifika çoğu zaman site yayına girmeden kesilir; açılmayan siteye bir süre sonra tekrar bakarız.
 TEKRAR_ARALIGI = timedelta(hours=1)
 EN_FAZLA_DENEME = 3
+# Boş ya da park sayfası gösteren ad, sertifikası çıktıktan sonra kite kavuşabilir; bir gün sonra
+# bir kez daha bakarız.
+BEKLEYEN_ARALIGI = timedelta(hours=24)
 
 SEMA = """
 CREATE TABLE IF NOT EXISTS supheliler (
@@ -82,14 +85,16 @@ def ekle(db, alan, puan, marka, neden):
 
 def siradaki(db):
     """Sıradaki ziyareti döndürür, yoksa None. Önce hiç ziyaret edilmemişler (yüksek puan önce),
-    sonra açılmayıp tekrar denenme zamanı gelenler."""
+    sonra açılmayıp tekrar denenme zamanı gelenler, sonra bir gün önce boş/park çıkanlar."""
     esik = (datetime.now() - TEKRAR_ARALIGI).isoformat(timespec="seconds")
+    gun_once = (datetime.now() - BEKLEYEN_ARALIGI).isoformat(timespec="seconds")
     return db.execute(
         """SELECT * FROM supheliler
            WHERE ziyaret_zamani IS NULL
               OR (sinif = 'acilmadi' AND deneme < ? AND ziyaret_zamani < ?)
+              OR (sinif IN ('bos', 'park') AND deneme < 2 AND ziyaret_zamani < ?)
            ORDER BY ziyaret_zamani IS NOT NULL, puan DESC, gorulme LIMIT 1""",
-        (EN_FAZLA_DENEME, esik),
+        (EN_FAZLA_DENEME, esik, gun_once),
     ).fetchone()
 
 

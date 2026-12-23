@@ -90,6 +90,9 @@ class SiniflandirTesti(unittest.TestCase):
         self.assertEqual(kendi_adi("trendyol.evomar.ro"), "evomar")
         self.assertEqual(kendi_adi("x.garantihan.com.tr"), "garantihan")
         self.assertEqual(kendi_adi("trendyol-kolye.pages.dev"), "trendyol-kolye")
+        from siniflandir import kayitli_ad
+        self.assertEqual(kayitli_ad("ptt.lopiy.com"), "lopiy.com")
+        self.assertEqual(kayitli_ad("x.garantihan.com.tr"), "garantihan.com.tr")
 
     def test_gercek_siteye_yonlendirme(self):
         # Gerçek sitede giriş formu olması oltalama değildir.
