@@ -56,3 +56,40 @@ class BekciTesti(unittest.TestCase):
 
     def test_olen_ziyaretci_yeniden_baslar(self):
         bekci(_calisan, sure=60, kez=3)  # 3 kez başlatıp bitmeli, beklemeden
+
+
+class KayitSecimiTesti(unittest.TestCase):
+    LISTE = {"operators": [{"tiled_logs": [
+        {"description": "Let's Encrypt Sycamore2027h1", "state": {"usable": {}},
+         "temporal_interval": {"start_inclusive": "2026-12-17T00:00:00Z", "end_exclusive": "2027-06-18T00:00:00Z"},
+         "monitoring_url": "https://mon.sycamore.ct.letsencrypt.org/2027h1/"},
+        {"description": "Let's Encrypt Sycamore2027h2", "state": {"usable": {}},
+         "temporal_interval": {"start_inclusive": "2027-06-18T00:00:00Z", "end_exclusive": "2027-12-16T00:00:00Z"},
+         "monitoring_url": "https://mon.sycamore.ct.letsencrypt.org/2027h2/"},
+        {"description": "Google ParcelYard2027h1", "state": {"usable": {}},
+         "temporal_interval": {"start_inclusive": "2027-01-01T00:00:00Z", "end_exclusive": "2027-07-01T00:00:00Z"},
+         "monitoring_url": "https://x"},
+    ]}]}
+
+    def test_yariyil_gecisinde_ikisi_birden(self):
+        from datetime import datetime, timezone
+        from olta import kayitlari_sec
+        aralik = kayitlari_sec(self.LISTE, datetime(2026, 12, 23, tzinfo=timezone.utc))
+        self.assertEqual(aralik, {"sycamore2027h1": "https://mon.sycamore.ct.letsencrypt.org/2027h1"})
+        nisan = kayitlari_sec(self.LISTE, datetime(2027, 4, 15, tzinfo=timezone.utc))
+        self.assertEqual(sorted(nisan), ["sycamore2027h1", "sycamore2027h2"])
+
+
+class SaglikBekcisiTesti(unittest.TestCase):
+    def test_bir_kez_bildirir_uykudan_sonra_susar(self):
+        from unittest import mock
+        import olta
+        sorun = [("ct:willow", "willow 12 dakikadır sertifika okumuyor")]
+        with mock.patch.object(olta, "bildir"), mock.patch.object(olta.kayit, "saglik_sorunlari", return_value=sorun):
+            b = olta.SaglikBekcisi()
+            self.assertEqual(b.kontrol(None), [])  # açılışta susar
+            b.sus_kadar = 0
+            self.assertEqual(len(b.kontrol(None)), 1)
+            self.assertEqual(b.kontrol(None), [])  # aynı sorun ikinci kez bildirilmez
+            b.duvar -= 3600  # duvar saati 1 saat ilerlemiş, monotonic değil: Mac uyumuş
+            self.assertEqual(b.kontrol(None), [])

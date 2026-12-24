@@ -95,6 +95,15 @@ o yüzden `bireyselgarantifirsatlari.ph` gibi adlar puan almıyor.
 - **Mobil ziyaret eklenmedi.** Türk oltalama kitlerinin SMS ile yayıldığı, masaüstüne boş sayfa
   gösterdiği düşünülebilir. 60 "boş/zararsız" siteyi iPhone gibi yeniden açtık; hiçbiri farklı
   içerik göstermedi. Veri desteklemediği için eklemedik.
+- **Site ikonu (favicon) karşılaştırması.** Kitler gerçek sitenin ikonunu çoğu zaman bayt bayt
+  kopyalıyor; ikon, marka adı yalnızca resimde yazan sayfayı da ele veriyor. 28 markanın
+  gerçek sitesinden 48 ikon parmak izi çıkarıldı (`ikonlar.json`, `uv run ziyaret.py --ikonlar`
+  ile yenilenir). Papara, DenizBank, Dolap ve Yemeksepeti ikonlarını otomatik isteğe vermedi.
+- **Kendi kendini izleme.** Hangi CT kaydının dinleneceği her 6 saatte Google'ın herkese açık
+  kayıt listesinden seçiliyor; adresler elle yazılı olsaydı Nisan 2027'de yarıyıl değişince
+  Olta hata vermeden körleşirdi. Bir CT okuyucusu 10 dakika sessiz kalır ya da 2 saatten fazla
+  geride düşerse, ziyaretçi durursa ya da takip 3 saat çalışmazsa Mac bildirimi gelir ve
+  panelin başlığı kırmızıya döner. Mac uyuyup uyanınca 10 dakika susar.
 
 ## Nasıl çalışır
 
@@ -108,14 +117,14 @@ Plumbersarms)                                 │ └── takip.py: Başkanlı
 
 | Dosya | İşi |
 |---|---|
-| `olta.py` | Üç CT kaydını 256'lık karolar halinde okur, sertifikadan alan adlarını çıkarır; kaldığı yeri hatırlar |
+| `olta.py` | CT kayıtlarını 256'lık karolar halinde okur, sertifikadan alan adlarını çıkarır; kaldığı yeri hatırlar, kendi sağlığını izler |
 | `benzerlik.py` | Alan adına 0-100 puan verir: harf değiştirme, yem kelimesi, yanlış yazım |
 | `kayit.py` | SQLite tablosu; hem kayıt hem ziyaret kuyruğu, açılmayan siteyi 1 saat sonra tekrar dener |
 | `ziyaret.py` | Siteyi temiz bir tarayıcı oturumunda açar, ekran görüntüsü ve HTML'i saklar |
 | `siniflandir.py` | Sayfayı kurallarla sınıflandırır: oltalama, park, gerçek site, zararsız... |
 | `takip.py` | Oltalama sitelerinin ne zaman kapandığını izler, Başkanlık listesini okur |
 | `rapor.py` | İhbara hazır rapor: barındıran ağ, kayıt firması ve kötüye kullanım adresleri (RDAP) |
-| `bildirim.py` | Oltalama yakalanınca ya da site kapanınca Mac bildirimi |
+| `bildirim.py` | Oltalama yakalanınca, site kapanınca ya da bir parça durunca Mac bildirimi |
 | `panel.py`, `panel.html` | Filtrelenebilen canlı panel |
 
 ## Çalıştırma
@@ -137,7 +146,7 @@ Sunucuya kurulum: [kurulum/KURULUM.md](kurulum/KURULUM.md).
 
 - Yalnızca herkese açık kayıtları okur ve siteleri sıradan bir ziyaretçi gibi açar.
   Hiçbir şeye tıklamaz, form doldurmaz, giriş denemez, dosya indirmez.
-- Üç CT kaydını dinler (Let's Encrypt Sycamore ve Willow, Google Plumbersarms); bütün
+- Üç CT kayıt ailesini dinler (Let's Encrypt Sycamore ve Willow, Google PlumbersArms; o an geçerli yarıyıllarıyla); bütün
   sertifikaları görmez. Joker sertifikalı alt adresleri ve ortak sertifikalı platformları
   (vercel.app, netlify.app) CT'den göremez; bunlar için Başkanlık listesine dayanır.
 - Bilgisayar uyurken okuma durur; uyanınca geride kalanı okur, yani yakalama gecikir ama

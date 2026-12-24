@@ -30,7 +30,7 @@
   h1 { margin: 0; font: 600 26px/1 var(--display); letter-spacing: -0.01em; }
   header p { margin: 0; color: var(--text-muted); }
   #durum { margin-left: auto; color: var(--text-dim); font-size: 12px; white-space: nowrap; }
-  #durum.kopuk { color: var(--danger); }
+  #durum.kopuk { color: var(--danger); white-space: normal; text-align: right; }
 
   /* Sayılar: kart değil, tek şerit */
   #sayilar { display: flex; border-bottom: 1px solid var(--border); overflow-x: auto; }
@@ -170,11 +170,16 @@ async function yenile() {
   for (const ad of ["sinif", "marka", "min_puan", "ara"]) if ($(ad).value) filtre.set(ad, $(ad).value);
   try {
     const yanit = await (await fetch("/api/supheliler?" + filtre)).text();
-    $("durum").className = "mono";
-    $("durum").textContent = "son kontrol " + new Date().toLocaleTimeString("tr-TR");
+    const veri = JSON.parse(yanit);
+    const saat = new Date().toLocaleTimeString("tr-TR");
+    // Bir parça durduysa (CT okuyucu, ziyaretçi, takip) başlıkta kırmızıyla söyle.
+    $("durum").className = veri.saglik.length ? "mono kopuk" : "mono";
+    $("durum").textContent = veri.saglik.length
+      ? veri.saglik.join(" · ")
+      : `${veri.okuyucu} CT kaydı okunuyor · son kontrol ${saat}`;
     if (yanit === sonYanit) return;  // yeni bir şey yoksa tabloya dokunma
     sonYanit = yanit;
-    ciz(JSON.parse(yanit));
+    ciz(veri);
   } catch {
     $("durum").className = "mono kopuk"; $("durum").textContent = "panel sunucusuna ulaşılamıyor";
   }

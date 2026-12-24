@@ -129,6 +129,7 @@ def dongu():
         try:
             liste_tara(db)
             kapananlari_bul(db)
+            kayit.nabiz_yaz(db, "takip")
         except Exception as hata:  # ağ ya da sunucu sorunu bir turu bozsun, takibi öldürmesin
             print(f"[takip: {hata!r}]", file=sys.stderr, flush=True)
         time.sleep(TUR_ARALIGI)

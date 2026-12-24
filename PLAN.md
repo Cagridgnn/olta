@@ -68,7 +68,7 @@ Kod artık özel depoda: https://github.com/Cagridgnn/olta
 - Ağ notu: okul ağındaki FortiGuard yeni alan adlarını engelliyor. Ekran görüntüsü için filtresiz ağ gerekir.
 - Henüz gerçek bir oltalama sayfası yakalanmadı; `oltalama` sınıfı yalnızca örnek HTML ile test edildi.
 - Linux kurulumu (`kurulum/`) hiçbir sunucuda denenmedi.
-- Nisan 2027 civarında `olta.py` içindeki kayıt adresleri 2027h2'ye güncellenmeli.
+- ~~Nisan 2027 civarında kayıt adresleri 2027h2'ye güncellenmeli.~~ Artık Google'ın kayıt listesinden kendisi seçiyor.
 
 Çağrı'nın yapacakları:
 1. Evde birkaç saat çalıştırıp gerçek veri toplamak.

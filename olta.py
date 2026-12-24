@@ -10,6 +10,7 @@ Bu dosya yalnızca herkese açık CT kaydını okur. Siteleri ziyaret eden kıs�
 
 import gzip
 import http.client
+import json
 import multiprocessing
 import os
 import signal
@@ -19,11 +20,13 @@ import sys
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 from urllib.parse import urlsplit
+from urllib.request import urlopen
 
 import kayit
 from benzerlik import ESIK, puanla
+from bildirim import bildir
 
 # Dinlenen CT kayıtları. Bunlar "tiled" (Static CT) kayıtlar: sertifikalar 256'lık
 # hazır dosyalar ("karo") halinde sunulur, tek istekte 256 sertifika gelir.
@@ -31,13 +34,18 @@ from benzerlik import ESIK, puanla
 # bölüştürüyor (Aralık 2026 ölçümü: Sycamore ile Willow'un son karolarında adların ancak üçte
 # ikisi ortak), o yüzden ikisini de dinliyoruz. Google'ın ParcelYard kaydı PlumbersArms'ın
 # neredeyse aynısı (%95 ortak), onu dinlemiyoruz.
-# Sertifikalar bitiş tarihine göre kayıtlara dağıtılır; bugün kesilen 90 günlük
-# sertifikalar 2027'nin ilk yarısında biter, o yüzden 2027h1.
-# shortcut: Nisan 2027 civarında yeni sertifikalar 2027h2 kayıtlarına geçer, o zaman adresleri güncelle.
-KAYITLAR = {
-    "sycamore": "https://mon.sycamore.ct.letsencrypt.org/2027h1",
-    "willow": "https://mon.willow.ct.letsencrypt.org/2027h1",
-    "plumbersarms": "https://storage.googleapis.com/plumbersarms2027h1.prod.certificate.transparency.goog",
+AILELER = ("Let's Encrypt Sycamore", "Let's Encrypt Willow", "Google PlumbersArms")
+# Sertifikalar bitiş tarihine göre altı aylık kayıtlara dağıtılır (2027h1, 2027h2...). Hangi
+# kaydın dinleneceğini Google'ın herkese açık kayıt listesinden kendimiz seçeriz; adresler elle
+# yazılı olsaydı yarıyıl değişince Olta hata vermeden körleşirdi.
+KAYIT_LISTESI = "https://www.gstatic.com/ct/log_list/v3/log_list.json"
+ILERI = timedelta(days=100)  # bugün kesilen sertifikaların çoğu bu süre içinde biter
+LISTE_ARALIGI = 6 * 3600  # kayıt listesine kaç saniyede bir yeniden bakılır
+# Liste alınamazsa bunlarla başlarız (Aralık 2026'da geçerli olanlar).
+YEDEK_KAYITLAR = {
+    "sycamore2027h1": "https://mon.sycamore.ct.letsencrypt.org/2027h1",
+    "willow2027h1": "https://mon.willow.ct.letsencrypt.org/2027h1",
+    "plumbersarms2027h1": "https://storage.googleapis.com/plumbersarms2027h1.prod.certificate.transparency.goog",
 }
 KARO = 256    # bir karodaki sertifika sayısı
 PARALEL = 4   # aynı anda indirilen karo sayısı
@@ -151,6 +159,32 @@ def alan_adlari(yaprak):
     return adlar
 
 
+def kayitlari_sec(liste, simdi):
+    """Dinlenecek kayıtlar: bizim ailelerden, kullanılabilir durumda ve zaman aralığı
+    [bugün, bugün + 100 gün] ile kesişenler. Yarıyıl geçişlerinde eski ve yeni kayıt birlikte
+    dinlenir, Olta hiçbir an kör kalmaz."""
+    bas, son = simdi.strftime("%Y-%m-%dT%H:%M:%S"), (simdi + ILERI).strftime("%Y-%m-%dT%H:%M:%S")
+    secilen = {}
+    for operator in liste["operators"]:
+        for kayit_ in operator.get("tiled_logs", []):
+            aralik = kayit_.get("temporal_interval", {})
+            if (kayit_["description"].startswith(AILELER) and "usable" in kayit_.get("state", {})
+                    and aralik.get("start_inclusive", "") < son and aralik.get("end_exclusive", "") > bas):
+                secilen[kayit_["description"].split()[-1].lower()] = kayit_["monitoring_url"].rstrip("/")
+    return secilen
+
+
+def guncel_kayitlar():
+    try:
+        with urlopen(KAYIT_LISTESI, timeout=30, context=TLS) as yanit:
+            secilen = kayitlari_sec(json.load(yanit), datetime.now(timezone.utc))
+        if secilen:
+            return secilen
+    except (OSError, ValueError, KeyError) as hata:
+        print(f"[kayıt listesi alınamadı, yedek liste kullanılıyor] {hata!r}", file=sys.stderr)
+    return YEDEK_KAYITLAR
+
+
 def dinle(ad, kayit_adresi, geri):
     """Tek bir CT kaydını sonsuza kadar okur. Her kayıt kendi iş parçacığında çalışır."""
     son = agac_boyu(kayit_adresi)
@@ -171,6 +205,7 @@ def dinle(ad, kayit_adresi, geri):
                 son = agac_boyu(kayit_adresi)
                 continue
             kayit.konum_yaz(db, kayit_adresi, karo)  # buraya kadarki karolar işlendi
+            kayit.nabiz_yaz(db, f"ct:{ad}", son - karo * KARO)
             sira = range(karo, min(hazir, karo + PARALEL))
             karolar = list(havuz.map(lambda n: istek(f"{kayit_adresi}/tile/data/{karo_yolu(n)}"), sira))
         except (OSError, ValueError, sqlite3.Error) as hata:  # veritabanı kilitliyse de bekleyip dene
@@ -191,6 +226,34 @@ def dinle(ad, kayit_adresi, geri):
                         print(f"{datetime.now():%H:%M:%S}  {puan:>3}  {marka:<14} {alan}  [{neden}]", flush=True)
                 if taranan % 20000 == 0:
                     print(f"[{ad}: {taranan} sertifika tarandı, kuyrukta {son - karo * KARO}]", file=sys.stderr)
+
+
+class SaglikBekcisi:
+    """Dakikada bir kayit.saglik_sorunlari()'na bakar; yeni çıkan sorunu bir kez bildirir.
+    Açılışta ve Mac uyuyup uyandıktan sonra 10 dakika susar: o sırada herkes geride kalmıştır."""
+
+    SUSMA = 600  # saniye
+
+    def __init__(self):
+        self.bildirilen = set()
+        self.duvar, self.monoton = time.time(), time.monotonic()
+        self.sus_kadar = self.duvar + self.SUSMA
+
+    def kontrol(self, db):
+        duvar, monoton = time.time(), time.monotonic()
+        # Uyku sırasında duvar saati ilerler, monotonic saat (macOS) ilerlemez.
+        if (duvar - self.duvar) - (monoton - self.monoton) > 120:
+            self.sus_kadar = duvar + self.SUSMA
+        self.duvar, self.monoton = duvar, monoton
+        if duvar < self.sus_kadar:
+            return []
+        sorunlar = dict(kayit.saglik_sorunlari(db))
+        yeni = [aciklama for anahtar, aciklama in sorunlar.items() if anahtar not in self.bildirilen]
+        for aciklama in yeni:
+            print(f"[SAĞLIK] {aciklama}", file=sys.stderr, flush=True)
+            bildir("Olta: bir şeyler ters gidiyor", aciklama)
+        self.bildirilen = set(sorunlar)
+        return yeni
 
 
 def bekci(hedef, sure, kez=None):
@@ -225,10 +288,19 @@ def main():
     # Ziyaretçi ayrı süreçte çalışır: yavaş bir site dinlemeyi durdurmasın, takılırsa bekçi kurtarsın.
     threading.Thread(target=bekci, args=(ziyaret.dongu, NABIZ_SURESI), daemon=True).start()
     threading.Thread(target=takip.dongu, daemon=True).start()  # kapanma ve Başkanlık listesi
-    for ad, kayit_adresi in KAYITLAR.items():
-        threading.Thread(target=dinle, args=(ad, kayit_adresi, geri), daemon=True).start()
-    while True:  # iş parçacıkları arka planda; ana program Ctrl+C'ye kadar beklesin
-        time.sleep(1)
+    dinlenen = set()
+    db = kayit.baglan()
+    saglik = SaglikBekcisi()
+    liste_zamani = 0
+    while True:  # iş parçacıkları arka planda; ana program kayıt listesine ve sağlığa bakar
+        if time.time() - liste_zamani > LISTE_ARALIGI:
+            liste_zamani = time.time()
+            for ad, kayit_adresi in guncel_kayitlar().items():
+                if kayit_adresi not in dinlenen:  # süresi geçen eski kayıt da açık kalır; zararı yok
+                    dinlenen.add(kayit_adresi)
+                    threading.Thread(target=dinle, args=(ad, kayit_adresi, geri), daemon=True).start()
+        saglik.kontrol(db)
+        time.sleep(60)
 
 
 if __name__ == "__main__":

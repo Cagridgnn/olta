@@ -31,6 +31,21 @@ class KuyrukTesti(unittest.TestCase):
         self.eskit("bos.com", 50)
         self.assertIsNone(kayit.siradaki(self.db))  # ikinci kez de boşsa bırakırız
 
+    def test_saglik(self):
+        simdi = datetime.now()
+        self.assertEqual(kayit.saglik_sorunlari(self.db, simdi), [])
+        kayit.nabiz_yaz(self.db, "ct:willow", 100)
+        kayit.nabiz_yaz(self.db, "ct:sycamore", 3_000_000)
+        kayit.nabiz_yaz(self.db, "takip")
+        self.assertEqual([a for a, _ in kayit.saglik_sorunlari(self.db, simdi)], ["ct:sycamore:geride"])
+        sonra = simdi + timedelta(minutes=30)
+        self.assertEqual([a for a, _ in kayit.saglik_sorunlari(self.db, sonra)], ["ct:sycamore", "ct:willow"])
+        # sırada site var ama 30 dakikadır ziyaret yok
+        kayit.ekle(self.db, "eski.com", 60, "PTT", "x")
+        kayit.ziyaret_yaz(self.db, "eski.com", {"sinif": "bos"})
+        kayit.ekle(self.db, "bekleyen.com", 60, "PTT", "x")
+        self.assertIn("ziyaretci", [a for a, _ in kayit.saglik_sorunlari(self.db, sonra)])
+
     def test_ct_konumu_saklanir(self):
         self.assertIsNone(kayit.konum_oku(self.db, "https://log"))
         kayit.konum_yaz(self.db, "https://log", 41)

@@ -7,6 +7,7 @@ Elle karar vermek için:  python3 siniflandir.py elle <alan> <sınıf> "<neden>"
 (Elle verilen kararlar yeniden sınıflandırmada korunur.)
 """
 
+import json
 import re
 from html.parser import HTMLParser
 from pathlib import Path
@@ -30,6 +31,9 @@ META_ADLARI = {"og:site_name", "og:title", "application-name", "description", "o
 # "PTT" başka dillerde de geçer (push-to-talk; Türkçe çeviri sunan sohbet uygulamaları bile var).
 # PTT'yi ancak sayfada kargo/gönderi gibi PTT'ye özgü bir kelime de geçiyorsa marka sayarız.
 PTT_IZ = re.compile(r"\b(kargo|gonderi|teslimat|pttavm|pttbank)")
+# Markaların gerçek sitelerinin ikon (favicon) parmak izleri -> marka. ziyaret.py --ikonlar üretir.
+IKON_DOSYASI = Path(__file__).with_name("ikonlar.json")
+IKONLAR = json.loads(IKON_DOSYASI.read_text(encoding="utf-8")) if IKON_DOSYASI.exists() else {}
 # Sayfanın kendini tanıttığı yerler: başlık, büyük başlıklar (meta ve logo yazısı ayrıca eklenir).
 KIMLIK_ETIKETLERI = {"title", "h1", "h2", "h3"}
 # Bu platformlarda sitenin kendi adı, platformun adı değil bir önceki etikettir (x.pages.dev -> x).
@@ -123,8 +127,9 @@ def kendini_tanitiyor(marka, sunucu, yazi):
     return ad if re.search(rf"\b{re.escape(ad)}\b", yazi) else None
 
 
-def siniflandir(marka, son_url, html, hata=None):
-    """(sınıf, gerekçe) döndürür. Kurallar yukarıdan aşağı; ilk tutan kazanır."""
+def siniflandir(marka, son_url, html, hata=None, ikon=None):
+    """(sınıf, gerekçe) döndürür. Kurallar yukarıdan aşağı; ilk tutan kazanır.
+    ikon: sayfanın ikon parmak izleri, boşlukla ayrılmış (ziyaret.ikonlar)."""
     if hata:
         return "acilmadi", hata
     ham = html.lower()
@@ -150,6 +155,10 @@ def siniflandir(marka, son_url, html, hata=None):
     # Sayfanın geri kalanına bakmayız: "TC kimlik" geçen bir yazı + arama kutusu form sayılmasın.
     form_var = bool(HASSAS.search(alanlar))
 
+    ikon_markasi = next((IKONLAR[iz] for iz in (ikon or "").split() if iz in IKONLAR), None)
+    if ikon_markasi and form_var:
+        return "oltalama", f"sayfa {ikon_markasi} gerçek sitesinin ikonunu kullanıyor ve hassas bilgi istiyor"
+
     if marka_var and form_var:
         if not marka_geciyor(marka, kimlik):
             return "giris_formu", "form ve marka adı var ama sayfa başlığı kendini marka olarak tanıtmıyor"
@@ -157,6 +166,8 @@ def siniflandir(marka, son_url, html, hata=None):
         if ad:
             return "giris_formu", f"form ve marka adı var ama sayfa kendi adını söylüyor ({ad})"
         return "oltalama", "sayfa kendini marka olarak tanıtıyor ve hassas bilgi isteyen form var"
+    if ikon_markasi:
+        return "marka_taklidi", f"sayfa {ikon_markasi} gerçek sitesinin ikonunu kullanıyor"
     if marka_var:
         return "marka_taklidi", "sayfada marka adı geçiyor ama bilgi isteyen form yok"
     if form_var:
@@ -182,7 +193,7 @@ if __name__ == "__main__":
         "SELECT * FROM supheliler WHERE ziyaret_zamani IS NOT NULL AND coalesce(gerekce, '') NOT LIKE ?", (ELLE + "%",)
     ).fetchall():
         html = Path(satir["html"]).read_text(encoding="utf-8") if satir["html"] else ""
-        sinif, gerekce = siniflandir(satir["marka"], satir["son_url"] or "", html, satir["hata"])
+        sinif, gerekce = siniflandir(satir["marka"], satir["son_url"] or "", html, satir["hata"], satir["ikon"])
         db.execute("UPDATE supheliler SET sinif = ?, gerekce = ? WHERE alan = ?", (sinif, gerekce, satir["alan"]))
         print(f"{sinif:<14} {satir['alan']}  [{gerekce}]")
     db.commit()

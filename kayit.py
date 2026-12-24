@@ -35,15 +35,22 @@ CREATE TABLE IF NOT EXISTS supheliler (
     liste_zamani    TEXT,              -- Siber Güvenlik Başkanlığı listesine ne zaman girdi
     son_kontrol     TEXT,              -- oltalama sitesine en son ne zaman bakıldı (takip.py)
     kapanma         TEXT,              -- sitenin kapandığını ilk ne zaman gördük
-    kapanma_nedeni  TEXT
+    kapanma_nedeni  TEXT,
+    ikon            TEXT               -- sayfa ikonlarının parmak izleri, boşlukla ayrılmış
 );
 -- CT kaydında kaldığımız yer: program yeniden açılınca aradaki sertifikalar kaybolmasın.
 CREATE TABLE IF NOT EXISTS konum (kayit TEXT PRIMARY KEY, karo INTEGER NOT NULL);
+-- Her parçanın (CT okuyucuları, takip) en son ne zaman çalıştığı; çökeni fark etmek için.
+CREATE TABLE IF NOT EXISTS nabiz (parca TEXT PRIMARY KEY, zaman TEXT NOT NULL, geride INTEGER);
 """
+SESSIZLIK = timedelta(minutes=10)  # CT okuyucusu ya da ziyaretçi bu kadar sessizse sorun var
+TAKIP_SESSIZLIGI = timedelta(hours=3)  # takip saatte bir döner, bir turu uzun sürebilir
+COK_GERIDE = 2_000_000  # sertifika; CT okuyucusu yaklaşık 2 saatten fazla geride
 # Sonradan eklenen sütunlar; eski veritabanında yoksa eklenir.
 YENI_SUTUNLAR = {
     "deneme": "INTEGER NOT NULL DEFAULT 0",
     "liste_zamani": "TEXT", "son_kontrol": "TEXT", "kapanma": "TEXT", "kapanma_nedeni": "TEXT",
+    "ikon": "TEXT",
 }
 
 
@@ -71,6 +78,31 @@ def konum_oku(db, kayit_adresi):
 def konum_yaz(db, kayit_adresi, karo):
     db.execute("INSERT OR REPLACE INTO konum (kayit, karo) VALUES (?, ?)", (kayit_adresi, karo))
     db.commit()
+
+
+def nabiz_yaz(db, parca, geride=None):
+    db.execute("INSERT OR REPLACE INTO nabiz (parca, zaman, geride) VALUES (?, ?, ?)", (parca, simdi(), geride))
+    db.commit()
+
+
+def saglik_sorunlari(db, simdi_=None):
+    """(anahtar, açıklama) çiftleri; her şey yolundaysa boş liste. Anahtar sabit kalır,
+    açıklamadaki dakika değişse de aynı sorun iki kez bildirilmez."""
+    simdi_ = simdi_ or datetime.now()
+    sorunlar = []
+    for n in db.execute("SELECT * FROM nabiz ORDER BY parca"):
+        sessiz = simdi_ - datetime.fromisoformat(n["zaman"])
+        if n["parca"].startswith("ct:") and sessiz > SESSIZLIK:
+            sorunlar.append((n["parca"], f"{n['parca'][3:]} {int(sessiz.total_seconds() // 60)} dakikadır sertifika okumuyor"))
+        elif n["parca"].startswith("ct:") and (n["geride"] or 0) > COK_GERIDE:
+            sorunlar.append((n["parca"] + ":geride", f"{n['parca'][3:]} {n['geride']:,} sertifika geride".replace(",", ".")))
+        elif n["parca"] == "takip" and sessiz > TAKIP_SESSIZLIGI:
+            sorunlar.append(("takip", f"takip {int(sessiz.total_seconds() // 3600)} saattir çalışmadı"))
+    bekleyen = db.execute("SELECT COUNT(*) FROM supheliler WHERE ziyaret_zamani IS NULL").fetchone()[0]
+    son = db.execute("SELECT MAX(ziyaret_zamani) FROM supheliler").fetchone()[0]
+    if bekleyen and son and simdi_ - datetime.fromisoformat(son) > SESSIZLIK:
+        sorunlar.append(("ziyaretci", f"ziyaretçi durmuş: {bekleyen} site sırada bekliyor"))
+    return sorunlar
 
 
 def ekle(db, alan, puan, marka, neden):

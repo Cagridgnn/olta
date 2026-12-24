@@ -46,12 +46,16 @@ def sorgula(filtre):
             "SELECT COALESCE(sinif, 'bekliyor') AS sinif, COUNT(*) AS adet FROM supheliler GROUP BY 1"
         ).fetchall()
         markalar = db.execute("SELECT DISTINCT marka FROM supheliler ORDER BY marka").fetchall()
+        saglik = [aciklama for _, aciklama in kayit.saglik_sorunlari(db)]
+        okuyucu = db.execute("SELECT COUNT(*) FROM nabiz WHERE parca LIKE 'ct:%'").fetchone()[0]
     finally:
         db.close()
     return {
         "satirlar": [dict(s) for s in satirlar],
         "sayilar": {s["sinif"]: s["adet"] for s in sayilar},
         "markalar": [m["marka"] for m in markalar],
+        "saglik": saglik,
+        "okuyucu": okuyucu,
     }
 
 

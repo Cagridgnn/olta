@@ -94,6 +94,19 @@ class SiniflandirTesti(unittest.TestCase):
         self.assertEqual(kayitli_ad("ptt.lopiy.com"), "lopiy.com")
         self.assertEqual(kayitli_ad("x.garantihan.com.tr"), "garantihan.com.tr")
 
+    def test_ikon_markayi_ele_verir(self):
+        import siniflandir as s
+        resimli = """<html><head><title>Giriş</title></head><body><img src="logo.png">
+<form><input type="password" name="p"></form></body></html>"""  # marka adı hiç yazmıyor
+        eski = dict(s.IKONLAR)
+        s.IKONLAR.clear(); s.IKONLAR["abc123"] = "Garanti"
+        try:
+            self.assertEqual(self.sinif("Garanti", resimli), "giris_formu")
+            self.assertEqual(siniflandir("Garanti", "https://x.com/", resimli, ikon="ff00 abc123")[0], "oltalama")
+            self.assertEqual(siniflandir("Garanti", "https://x.com/", BLOG, ikon="abc123")[0], "marka_taklidi")
+        finally:
+            s.IKONLAR.clear(); s.IKONLAR.update(eski)
+
     def test_gercek_siteye_yonlendirme(self):
         # Gerçek sitede giriş formu olması oltalama değildir.
         self.assertEqual(self.sinif("Ziraat", SAHTE_BANKA, "https://bireysel.ziraatbank.com.tr/"), "gercek_site")
