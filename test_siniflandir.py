@@ -82,6 +82,14 @@ class SiniflandirTesti(unittest.TestCase):
         self.assertEqual(self.sinif("Sahibinden", MAGAZA_PANELI, "https://sahibinden.egehanteknoloji.com/"), "giris_formu")
         self.assertEqual(self.sinif("PTT", CEVIRI_SOHBETI, "https://chat.ptt.live/"), "giris_formu")
 
+    def test_yurt_disindaki_adas_marka(self):
+        # 24 Aralık 2026: Almanca "N11 Employee Experience" girişi oltalama sayılmıştı
+        alman = """<html><head><title>Anmelden bei N11 Employee Experience</title></head><body>
+<h1>Anmelden bei N11 Employee Experience</h1><form><input name="email"><input type="password"></form></body></html>"""
+        self.assertEqual(self.sinif("n11", alman, "https://n11-hr.zendesk.com/"), "giris_formu")
+        turk = alman.replace("Anmelden bei", "Giriş yapın:").replace("Employee Experience", "Hesabınız")
+        self.assertEqual(self.sinif("n11", turk, "https://n11-giris.com/"), "oltalama")
+
     def test_arama_kutusu_form_sayilmaz(self):
         self.assertEqual(self.sinif("e-Devlet", REHBER_BLOGU, "https://edevlet1.net/"), "marka_taklidi")
 

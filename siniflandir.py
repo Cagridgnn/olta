@@ -31,6 +31,10 @@ META_ADLARI = {"og:site_name", "og:title", "application-name", "description", "o
 # "PTT" başka dillerde de geçer (push-to-talk; Türkçe çeviri sunan sohbet uygulamaları bile var).
 # PTT'yi ancak sayfada kargo/gönderi gibi PTT'ye özgü bir kelime de geçiyorsa marka sayarız.
 PTT_IZ = re.compile(r"\b(kargo|gonderi|teslimat|pttavm|pttbank)")
+# Yurt dışında aynı adı taşıyan şirketler var: N11 (Almanya), QNB (Katar). Bu markaları ancak
+# sayfa Türkçeyse sayarız; ğ, ş, ı Türkçeye özgü (ç, ü, ö Almanca ve Fransızcada da var).
+TURKCE_SART = {"n11", "QNB"}
+TURKCE_HARF = re.compile(r"[ğşı]")
 # Markaların gerçek sitelerinin ikon (favicon) parmak izleri -> marka. ziyaret.py --ikonlar üretir.
 IKON_DOSYASI = Path(__file__).with_name("ikonlar.json")
 IKONLAR = json.loads(IKON_DOSYASI.read_text(encoding="utf-8")) if IKON_DOSYASI.exists() else {}
@@ -150,7 +154,8 @@ def siniflandir(marka, son_url, html, hata=None, ikon=None):
     yazi = duzlestir(" ".join(sayfa.yazi))
     kimlik = duzlestir(" ".join(sayfa.kimlik))
     alanlar = duzlestir(" ".join(sayfa.alanlar))
-    marka_var = marka_geciyor(marka, yazi) and (marka != "PTT" or bool(PTT_IZ.search(yazi)))
+    marka_var = (marka_geciyor(marka, yazi) and (marka != "PTT" or bool(PTT_IZ.search(yazi)))
+                 and (marka not in TURKCE_SART or bool(TURKCE_HARF.search(" ".join(sayfa.yazi).lower()))))
     # Şifre kutusu ya da adı/ipucu/etiketi hassas bilgi çağrıştıran bir form alanı.
     # Sayfanın geri kalanına bakmayız: "TC kimlik" geçen bir yazı + arama kutusu form sayılmasın.
     form_var = bool(HASSAS.search(alanlar))
