@@ -42,3 +42,21 @@ class RaporTesti(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ListedeTesti(unittest.TestCase):
+    def test_alt_alan_adi_ana_adla_bulunur(self):
+        # 25 Aralık: liste "update-your-data.com" yazdı, bizdeki satır servis-yurtici-kargo.update-your-data.com
+        import json, os, tempfile
+        from unittest import mock
+        import kayit, takip
+        klasor = tempfile.TemporaryDirectory()
+        self.addCleanup(klasor.cleanup)
+        with mock.patch.object(kayit, "DOSYA", os.path.join(klasor.name, "t.db")):
+            db = kayit.baglan()
+        kayit.ekle(db, "servis-x.update-your-data.com", 60, "Yurtiçi Kargo", "marka adı geçiyor")
+        db.execute("UPDATE supheliler SET sinif = 'oltalama'")
+        cevap = json.dumps({"models": [{"url": "update-your-data.com", "date": "2026-12-25 11:31:00"}]})
+        with mock.patch.object(takip, "getir", return_value=cevap), mock.patch.object(takip.time, "sleep"):
+            takip.oltalama_listede(db)
+        self.assertEqual(db.execute("SELECT liste_zamani FROM supheliler").fetchone()[0], "2026-12-25T11:31:00")

@@ -12,6 +12,29 @@ görüntüsünü alır, sayfayı sınıflandırır ve hepsini canlı bir panelde
 
 ## Bulgular
 
+### Sonuçlar (9-25 Aralık 2026)
+
+`python3 sonuc.py` bu sayıları veritabanından yeniden üretir.
+
+- CT kayıtlarından **3034 şüpheli alan adı** yakalandı ve her biri ziyaret edildi.
+- Bunlardan **4'ü gerçek, çalışan bir dolandırıcılık sayfası** çıktı; hepsi elle doğrulandı.
+  `ptt.lopiy.com` dışındakiler barındırma firmasına, kayıt firmasına, Başkanlık'a ve Google
+  Safe Browsing'e ihbar edildi:
+
+  | Site | Taklit | Olta gördü | Başkanlık listesine girdi |
+  |---|---|---|---|
+  | `garantibbva.app` | Garanti BBVA internet şubesi | 20 Ara 06:54 | 2023'ten beri listede; 23 Ara'da kapandı |
+  | `ptt.lopiy.com` | PTT Kargo girişi | 23 Ara 12:35 | listede yok |
+  | `servis-yurtici-kargo.update-your-data.com` | Yurtiçi Kargo, sahte teslimat ücreti | 24 Ara 17:00 | 25 Ara 11:31 (**18,5 saat sonra**) |
+  | `hepsiburada.wybot.vip` | Hepsiburada, sahte "görevli" iş ilanı | 24 Ara 17:18 | 25 Ara 11:30 (**18,2 saat sonra**) |
+
+- Başkanlık listesine bu dönemde giren 77 Türk markası adresinden Olta'nın CT'de kendisi de
+  gördüğü 8, listeden önce gördüğü 5 (0,4 ile 25,8 saat önce). Çoğunu göremiyor; nedenleri
+  aşağıda. En büyüğü Mac'in uyuması: 24 Aralık akşamı kapak kapanınca Olta 18 saat durdu,
+  CT kuyruğu 13 milyon sertifika geride kaldı. O arada çıkan `mhrsgovttr.sbs` (MHRS ve e-Devlet
+  girişi taklidi) Olta'ya ancak Başkanlık listesinden geldi.
+- Elle incelenip düzeltilen 14 karar var; her yanlış alarm türü bir teste dönüştü (aşağıda).
+
 18-22 Aralık 2026 arasında bir MacBook'ta çalışarak 50 milyondan fazla sertifika taradı ve
 1000'i aşkın şüpheli alan adı yakaladı. Öne çıkanlar:
 
@@ -123,6 +146,7 @@ Plumbersarms)                                 │ └── takip.py: Başkanlı
 | `ziyaret.py` | Siteyi temiz bir tarayıcı oturumunda açar, ekran görüntüsü ve HTML'i saklar |
 | `siniflandir.py` | Sayfayı kurallarla sınıflandırır: oltalama, park, gerçek site, zararsız... |
 | `takip.py` | Oltalama sitelerinin ne zaman kapandığını izler, Başkanlık listesini okur |
+| `sonuc.py` | README'deki sonuç sayılarını veritabanından çıkarır |
 | `rapor.py` | İhbara hazır rapor: barındıran ağ, kayıt firması ve kötüye kullanım adresleri (RDAP) |
 | `bildirim.py` | Oltalama yakalanınca, site kapanınca ya da bir parça durunca Mac bildirimi |
 | `panel.py`, `panel.html` | Filtrelenebilen canlı panel |
@@ -137,6 +161,7 @@ uv run olta.py        # dinleyici ve ziyaretçi
 python3 panel.py      # ayrı terminalde; http://localhost:8000
 python3 -m unittest   # testler
 uv run rapor.py alan.com                                   # ihbar raporu, kanit/ içine
+uv run sonuc.py                                            # sonuç sayıları
 uv run siniflandir.py elle alan.com zararsiz "neden"       # elle karar
 ```
 

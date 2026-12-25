@@ -26,6 +26,7 @@ import kayit
 from bildirim import bildir
 from benzerlik import MARKALAR, puanla
 from olta import TLS
+from siniflandir import kayitli_ad
 
 LISTE_API = "https://siberguvenlik.gov.tr/api/address/index?page=1&q="
 LISTE_NEDENI = "Siber Güvenlik Başkanlığı listesinde"
@@ -123,11 +124,30 @@ def liste_tara(db):
             time.sleep(1)  # devletin sunucusunu yormayalım
 
 
+def oltalama_listede(db):
+    """Liste çoğu zaman alt alan adını değil ana alan adını yazar (servis-x.update-your-data.com ->
+    update-your-data.com) ve marka araması bu satırları getirmez; oltalama satırlarını adıyla ararız."""
+    for (alan,) in db.execute(
+        "SELECT alan FROM supheliler WHERE sinif = 'oltalama' AND liste_zamani IS NULL").fetchall():
+        ana = kayitli_ad(alan)
+        try:
+            modeller = json.loads(getir(LISTE_API + quote(ana), en_fazla=2_000_000, sure=90))["models"]
+        except (OSError, ValueError):
+            continue
+        zaman = min((m["date"][:19].replace(" ", "T") for m in modeller if liste_adi(m) in (alan, ana)), default=None)
+        if zaman:
+            db.execute("UPDATE supheliler SET liste_zamani = ? WHERE alan = ?", (zaman, alan))
+            db.commit()
+            print(f"{datetime.now():%H:%M:%S}  LİSTEDE  {alan} ({ana})", flush=True)
+        time.sleep(1)
+
+
 def dongu():
     db = kayit.baglan()
     while True:
         try:
             liste_tara(db)
+            oltalama_listede(db)
             kapananlari_bul(db)
             kayit.nabiz_yaz(db, "takip")
         except Exception as hata:  # ağ ya da sunucu sorunu bir turu bozsun, takibi öldürmesin
@@ -139,4 +159,5 @@ if __name__ == "__main__":
     # Tek tur çalıştırıp çıkar:  python3 takip.py
     db = kayit.baglan()
     liste_tara(db)
+    oltalama_listede(db)
     kapananlari_bul(db)
