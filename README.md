@@ -146,6 +146,7 @@ Plumbersarms)                                 │ └── takip.py: Başkanlı
 | `ziyaret.py` | Siteyi temiz bir tarayıcı oturumunda açar, ekran görüntüsü ve HTML'i saklar |
 | `siniflandir.py` | Sayfayı kurallarla sınıflandırır: oltalama, park, gerçek site, zararsız... |
 | `takip.py` | Oltalama sitelerinin ne zaman kapandığını izler, Başkanlık listesini okur |
+| `gunluk.py` | Bir marka için günlük ya da haftalık taklit raporu (pilot raporu) |
 | `sonuc.py` | README'deki sonuç sayılarını veritabanından çıkarır |
 | `rapor.py` | İhbara hazır rapor: barındıran ağ, kayıt firması ve kötüye kullanım adresleri (RDAP) |
 | `bildirim.py` | Oltalama yakalanınca, site kapanınca ya da bir parça durunca Mac bildirimi |
@@ -162,6 +163,7 @@ python3 panel.py      # ayrı terminalde; http://localhost:8000
 python3 -m unittest   # testler
 uv run rapor.py alan.com                                   # ihbar raporu, kanit/ içine
 uv run sonuc.py                                            # sonuç sayıları
+uv run gunluk.py Akbank --gun 7                            # marka raporu, kanit/ içine
 uv run siniflandir.py elle alan.com zararsiz "neden"       # elle karar
 ```
 
