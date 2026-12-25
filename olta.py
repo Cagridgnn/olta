@@ -196,8 +196,12 @@ def dinle(ad, kayit_adresi, geri):
     havuz = ThreadPoolExecutor(PARALEL)
     print(f"Dinleniyor: {kayit_adresi}  (başlangıç: {karo * KARO}, geride: {son - karo * KARO})", flush=True)
 
+    boy_zamani = time.monotonic()
     while True:
         try:
+            # Geride kalırken de ağaç büyür: boyu dakikada bir yenile, "geride" sayısı doğru kalsın.
+            if time.monotonic() - boy_zamani > 60:
+                son, boy_zamani = agac_boyu(kayit_adresi), time.monotonic()
             # Yalnızca dolmuş karoları okuruz; yarım karo birkaç saniyede dolar.
             hazir = son // KARO
             if karo >= hazir:
