@@ -92,6 +92,13 @@ class SiniflandirTesti(unittest.TestCase):
         # 25 Aralık: aynı Zendesk girişi Türkçe açıldı; parola Zendesk'e gidiyor
         self.assertEqual(self.sinif("n11", turk, "https://n11-hr17.zendesk.com/auth/v3/signin"), "giris_formu")
 
+    def test_cloudflare_sayfasi_acilmadi_sayilir(self):
+        # 25 Aralık: Cloudflare 521 ve bot doğrulama sayfası "marka taklidi" sayılmıştı
+        hata = "<html><head><title>dolap-siparis.sbs | 521: Web server is down</title></head><body>Dolap</body></html>"
+        self.assertEqual(self.sinif("Dolap", hata, "https://dolap-siparis.sbs/"), "acilmadi")
+        dogrulama = '<title>Bir dakika lütfen...</title><script src="/cdn-cgi/challenge-platform/h/g/orchestrate/chl_page/v1"></script>sahibinden'
+        self.assertEqual(self.sinif("Sahibinden", dogrulama, "https://sahibinden-get.sbs/"), "acilmadi")
+
     def test_arama_kutusu_form_sayilmaz(self):
         self.assertEqual(self.sinif("e-Devlet", REHBER_BLOGU, "https://edevlet1.net/"), "marka_taklidi")
 

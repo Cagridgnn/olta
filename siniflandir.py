@@ -18,6 +18,9 @@ from benzerlik import MARKALAR
 
 # Sayfanın ham HTML'inde aranır.
 ENGEL_IZLERI = ["fortiguard", "web filter violation", "web page blocked", "erişim engellenmiştir"]
+# Cloudflare'in kendi sayfaları: sitenin içeriği değil, sonra yeniden denenir.
+CLOUDFLARE_HATA = re.compile(r"<title>[^<]*\| 5\d\d: ")
+CLOUDFLARE_DOGRULAMA = "/cdn-cgi/challenge-platform/h/"
 PARK_IZLERI = [
     "parklogic", "sedoparking", "parkingcrew", "bodis.com", "domain is for sale",
     "buy this domain", "this domain is parked", "bu alan adı satılık", "afternic",
@@ -148,6 +151,10 @@ def siniflandir(marka, son_url, html, hata=None, ikon=None):
         if sunucu == g or sunucu.endswith("." + g):
             return "gercek_site", f"markanın kendi sitesine yönleniyor ({g})"
 
+    if CLOUDFLARE_HATA.search(ham):
+        return "acilmadi", "Cloudflare hata sayfası: sitenin sunucusu yanıt vermiyor"
+    if CLOUDFLARE_DOGRULAMA in ham and "chl_page" in ham:
+        return "acilmadi", "Cloudflare bot doğrulaması açıldı, site içeriği görülemedi"
     if any(iz in ham for iz in PARK_IZLERI):
         return "park", "park sayfası (ad alınmış, site kurulmamış)"
 
