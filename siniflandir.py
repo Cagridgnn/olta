@@ -42,6 +42,8 @@ IKONLAR = json.loads(IKON_DOSYASI.read_text(encoding="utf-8")) if IKON_DOSYASI.e
 KIMLIK_ETIKETLERI = {"title", "h1", "h2", "h3"}
 # Bu platformlarda sitenin kendi adı, platformun adı değil bir önceki etikettir (x.pages.dev -> x).
 PLATFORMLAR = ("pages.dev", "vercel.app", "netlify.app", "web.app", "firebaseapp.com", "github.io")
+# Bu adreslerdeki giriş sayfası platformun kendisinin: parola platforma gider, site sahibine değil.
+PLATFORM_GIRISI = (("zendesk.com", "/auth/"),)
 
 
 def duzlestir(metin):
@@ -167,7 +169,9 @@ def siniflandir(marka, son_url, html, hata=None, ikon=None):
     if marka_var and form_var:
         if not marka_geciyor(marka, kimlik):
             return "giris_formu", "form ve marka adı var ama sayfa başlığı kendini marka olarak tanıtmıyor"
-        ad = kendini_tanitiyor(marka, urlsplit(son_url).hostname or "", yazi)
+        if any(sunucu.endswith("." + p) and urlsplit(son_url).path.startswith(yol) for p, yol in PLATFORM_GIRISI):
+            return "giris_formu", "form platformun kendi giriş sayfası, parola site sahibine gitmiyor"
+        ad = kendini_tanitiyor(marka, sunucu, yazi)
         if ad:
             return "giris_formu", f"form ve marka adı var ama sayfa kendi adını söylüyor ({ad})"
         return "oltalama", "sayfa kendini marka olarak tanıtıyor ve hassas bilgi isteyen form var"

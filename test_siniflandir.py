@@ -89,6 +89,8 @@ class SiniflandirTesti(unittest.TestCase):
         self.assertEqual(self.sinif("n11", alman, "https://n11-hr.zendesk.com/"), "giris_formu")
         turk = alman.replace("Anmelden bei", "Giriş yapın:").replace("Employee Experience", "Hesabınız")
         self.assertEqual(self.sinif("n11", turk, "https://n11-giris.com/"), "oltalama")
+        # 25 Aralık: aynı Zendesk girişi Türkçe açıldı; parola Zendesk'e gidiyor
+        self.assertEqual(self.sinif("n11", turk, "https://n11-hr17.zendesk.com/auth/v3/signin"), "giris_formu")
 
     def test_arama_kutusu_form_sayilmaz(self):
         self.assertEqual(self.sinif("e-Devlet", REHBER_BLOGU, "https://edevlet1.net/"), "marka_taklidi")
